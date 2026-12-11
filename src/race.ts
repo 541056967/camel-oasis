@@ -1,18 +1,18 @@
+import { drawScoreSlip } from "./score-slip";
+import { drawActionCards } from "./action-cards";
 import { Entrance, entranceDuration } from "./entrance";
 import type { Cue } from "./audio";
 import { footContact } from "./walk";
 import { springLift, trapPhase } from "./traps";
 import { inks } from "./table";
 import { table, Hit } from "./table";
-import { drawTicketThumb, drawCamelThumb } from "./cards";
+import { drawTicketThumb } from "./cards";
 import {
   Game,
   Action,
   createGame,
   play,
   Camel,
-  rank,
-  colors,
 } from "./rules/index";
 import { smooth } from "./demo";
 import { camelNames as names, avatar, publicEntry, type Profile, type HistoryEntry } from "./players";
@@ -488,83 +488,12 @@ export function raceUI(
     });
     return;
   }
-  const rolled = s.rolled ?? [];
-  const dieColor = (c: keyof typeof names) =>
-    c === "grey" ? "#7a7672" : inks[c as keyof typeof inks] ?? "#7a7672";
-  const rrect = (x: number, y: number, w: number, h: number, rad: number) => {
-    g.beginPath();
-    g.moveTo(x + rad, y);
-    g.arcTo(x + w, y, x + w, y + h, rad);
-    g.arcTo(x + w, y + h, x, y + h, rad);
-    g.arcTo(x, y + h, x, y, rad);
-    g.arcTo(x, y, x + w, y, rad);
-    g.closePath();
-  };
-  const drawDie = (cx: number, cy: number, c: keyof typeof names, steps?: number) => {
-    const sz = 18,
-      half = sz / 2;
-    g.save();
-    g.fillStyle = dieColor(c);
-    g.strokeStyle = "#43261b44";
-    g.lineWidth = 1;
-    rrect(cx - half, cy - half, sz, sz, 4);
-    g.fill();
-    g.stroke();
-    if (steps != null) {
-      g.fillStyle = "#fff6e0";
-      const pts: [number, number][] =
-        steps === 1
-          ? [[0, 0]]
-          : steps === 2
-            ? [
-                [-4, -4],
-                [4, 4],
-              ]
-            : [
-                [-4.2, -4.2],
-                [0, 0],
-                [4.2, 4.2],
-              ];
-      for (const [dx, dy] of pts) {
-        g.beginPath();
-        g.arc(cx + dx, cy + dy, 2, 0, Math.PI * 2);
-        g.fill();
-      }
-    } else {
-      g.strokeStyle = "#fff6e055";
-      g.lineWidth = 1;
-      g.strokeRect(cx - half + 2.5, cy - half + 2.5, sz - 5, sz - 5);
-    }
-    g.restore();
-  };
-  rect(L, 12, 303, rolled.length ? 82 : 58, "#fff0cedd");
-  label(
-    "第 " +
-      s.leg +
-      " 赛段   ·   " +
-      (r.moving
-        ? "移动中"
-        : (r.remote?.seat === s.turn ? "轮到你" : r.displayName(s.turn)) + (r.secondsLeft === undefined ? " 行动" : " · " + r.secondsLeft + " 秒")),
-    L + 42,
-    29,
-    17,
-    ink,
-  );
-  avatar(g,L+21,29,r.profiles[s.turn]?.avatar ?? s.turn);
-  label("剩余骰子", L + 12, 53, 14, ink);
-  s.dice.forEach((c, i) => drawDie(L + 88 + i * 24, 53, c));
-  if (rolled.length) {
-    label("已投骰子", L + 12, 77, 14, ink);
-    rolled.forEach((item, i) => drawDie(L + 88 + i * 24, 77, item.die, item.steps));
-  }
-  rect(L, H - 72, R - L, 62, "#fff0ceee");
-  label(r.message, L + 10, H - 51, 14, ink);
-  label("排名", L + 10, H - 29, 14, ink);
-  rank(s).forEach((c, i) => {
-    const cx = L + 58 + i * 34;
-    if (i) label("›", cx - 17, H - 29, 13, "#8a6d4b", true);
-    drawCamelThumb(g, c, cx, H - 27, 0.34);
-  });
+  drawScoreSlip(g, L, r, fibre);
+  // A light ink halo keeps the status legible directly over the dunes.
+  g.save();
+  g.shadowColor = "#fff1d3"; g.shadowBlur = 4;
+  label(r.message, L + 4, H - 41, 14, ink);
+  g.restore();
   if (r.moving) return;
   pill("玩家", R - 360, 19, 72, go("players"));
   if (r.remote && r.remote.seat !== s.turn) {
@@ -578,19 +507,10 @@ export function raceUI(
     return;
   }
   const width = Math.min(119, (R - L - 225) / 4);
-  ["掷骰", "赛段预测", "观众牌", "最终预测"].forEach((title, i) =>
-    pill(
-      title,
-      R - (4 - i) * width,
-      H - 62,
-      width - 6,
-      [
-        () => r.act({ type: "roll" }),
-        go("ticket"),
-        go("tile"),
-        go(r.remote ? "winner" : "handoff"),
-      ][i],
-      i === 0,
-    ),
-  );
+  drawActionCards(g, R, H, width, label, hit, [
+    () => r.act({ type: "roll" }),
+    go("ticket"),
+    go("tile"),
+    go(r.remote ? "winner" : "handoff"),
+  ], fibre);
 }

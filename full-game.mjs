@@ -60,9 +60,7 @@ try {
   await tap(480, 440);
   await tap(480, 477, 6500);
   assert.ok(
-    (await labels()).some(
-      (s) => s.includes("第 1 赛段"),
-    ),
+    (await labels()).includes("01") && (await labels()).includes("赛段"),
   );
 } finally {
   await browser.close();
