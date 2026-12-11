@@ -19,6 +19,72 @@ const names = {
 const paper = "#f7e2b5",
   ink = "#43261b",
   honey = "#efb54d";
+export function drawCamelThumb(
+  g: CanvasRenderingContext2D,
+  c: Color,
+  a: number,
+  b: number,
+  scale = 0.38,
+) {
+  const col = inks[c];
+  const path = (pts: number[][], fill: string) => {
+    g.beginPath();
+    pts.forEach(([px, py]) => g.lineTo(px, py));
+    g.closePath();
+    g.fillStyle = fill;
+    g.fill();
+  };
+  g.save();
+  g.translate(a, b);
+  g.scale(-scale, scale);
+  path(
+    [
+      [-32, 8],
+      [-24, -6],
+      [-16, -7],
+      [-8, -19],
+      [5, -7],
+      [10, -5],
+      [17, -23],
+      [15, -30],
+      [23, -24],
+      [33, -22],
+      [31, -16],
+      [23, -15],
+      [18, 4],
+      [22, 16],
+      [15, 16],
+      [8, 5],
+      [-12, 5],
+      [-19, 16],
+      [-25, 16],
+      [-23, 0],
+    ],
+    col,
+  );
+  path(
+    [
+      [-24, -6],
+      [-8, -19],
+      [3, -6],
+      [-7, 2],
+    ],
+    "#ffffff44",
+  );
+  path(
+    [
+      [-16, -5],
+      [5, -5],
+      [-6, 4],
+    ],
+    paper,
+  );
+  g.beginPath();
+  g.arc(23, -21, 1.5, 0, Math.PI * 2);
+  g.fillStyle = paper;
+  g.fill();
+  g.restore();
+}
 export function drawTicketThumb(
   g: CanvasRenderingContext2D,
   c: Color,

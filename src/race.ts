@@ -3,7 +3,7 @@ import { footContact } from "./walk";
 import { springLift, trapPhase } from "./traps";
 import { inks } from "./table";
 import { table, Hit } from "./table";
-import { drawTicketThumb } from "./cards";
+import { drawTicketThumb, drawCamelThumb } from "./cards";
 import {
   Game,
   Action,
@@ -522,16 +522,12 @@ export function raceUI(
   }
   rect(L, H - 72, R - L, 62, "#fff0ceee");
   label(r.message, L + 10, H - 51, 14, ink);
-  label(
-    "排名  " +
-      rank(s)
-        .map((c) => names[c])
-        .join(" › "),
-    L + 10,
-    H - 29,
-    14,
-    ink,
-  );
+  label("排名", L + 10, H - 29, 14, ink);
+  rank(s).forEach((c, i) => {
+    const cx = L + 58 + i * 34;
+    if (i) label("›", cx - 17, H - 29, 13, "#8a6d4b", true);
+    drawCamelThumb(g, c, cx, H - 27, 0.34);
+  });
   if (r.moving) return;
   pill("玩家", R - 360, 19, 72, go("players"));
   if (r.remote && r.remote.seat !== s.turn) {
