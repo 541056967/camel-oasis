@@ -1,0 +1,28 @@
+{
+  "name": "camel-oasis",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "tsx --test tests/*.test.ts",
+    "build": "tsc --noEmit && node build.mjs",
+    "start": "npm run build && python3 -m http.server 8077 --bind 127.0.0.1 -d web",
+    "rooms": "tsx server/start.ts",
+    "build:server": "esbuild server/start.ts --platform=node --target=node20 --bundle --outfile=deploy/rooms.cjs --external:bufferutil --external:utf-8-validate",
+    "build:cloud": "npm run build:server && cp deploy/rooms.cjs cloudcontainers/camel-rooms/rooms.cjs",
+    "cloud:local": "sh cloudcontainers/debug.sh"
+  },
+  "dependencies": {
+    "@types/node": "^20.19.43",
+    "@types/three": "^0.180.0",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.25.5",
+    "playwright-core": "^1.51.1",
+    "three": "^0.180.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "prettier": "^3.5.3"
+  }
+}

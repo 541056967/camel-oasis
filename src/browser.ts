@@ -1,0 +1,50 @@
+import { soundBank } from "./audio";
+import { originals } from "./paper";
+import { game } from "./app";
+const surface = () => document.createElement("canvas");
+const canvas = document.body.appendChild(surface());
+async function start() {
+  try {
+    const stock = await originals(() => new Image());
+    const app = game(
+      stock,
+      canvas,
+      surface,
+      (f) => requestAnimationFrame(f),
+      (open, msg, close) => {
+        const ws = new WebSocket("ws://" + location.hostname + ":8078");
+        ws.onopen = open;
+        ws.onmessage = (e) => msg(String(e.data));
+        ws.onclose = close;
+        return ws;
+      },
+      soundBank((path, loop = false) => {
+        const player = new Audio(path);
+        player.loop = loop;
+        player.volume = loop ? 0.16 : 1;
+        player.preload = "auto";
+        return {
+          play() { if (!loop) player.currentTime = 0; void player.play().catch(() => {}); },
+          stop() { player.pause(); },
+        };
+      }, {
+        read: () => localStorage.getItem("oasis-music") !== "off",
+        save: (enabled) => localStorage.setItem("oasis-music", enabled ? "on" : "off"),
+      }),
+    );
+    function resize() {
+      canvas.style.width = innerWidth + "px";
+      canvas.style.height = innerHeight + "px";
+      app.resize(innerWidth, innerHeight, devicePixelRatio);
+    }
+    resize();
+    document.body.dataset.loaded = "paper";
+    window.addEventListener("resize", resize);
+    canvas.onpointerdown = (e) => app.tap(e.clientX, e.clientY);
+    document.onvisibilitychange = () => app.pause(document.hidden);
+  } catch (e) {
+    document.body.textContent = String(e);
+    throw e;
+  }
+}
+void start();

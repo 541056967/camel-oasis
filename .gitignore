@@ -1,0 +1,16 @@
+.superpowers/
+node_modules/
+web/game.js
+minigame/game.js
+web/*.png
+web/*.jpg
+web/stock/
+minigame/*.png
+minigame/*.jpg
+minigame/stock/
+project.private.config.json
+
+.env
+.env.*
+deploy/rooms.cjs
+cloudcontainers/camel-rooms/rooms.cjs

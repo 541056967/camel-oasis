@@ -1,0 +1,73 @@
+import { chromium } from "playwright-core";
+const b = await chromium.launch({
+  channel: "chrome",
+  args: [
+    "--enable-unsafe-swiftshader",
+    "--disable-background-timer-throttling",
+  ],
+});
+try {
+  const pages = [];
+  async function click(p, x, y) {
+    await p.bringToFront();
+    await p.mouse.click(x, y);
+    await p.waitForTimeout(250);
+  }
+  async function has(p, word) {
+    await p.bringToFront();
+    await p.waitForFunction(
+      (w) => window.text.some((s) => s.includes(w)),
+      word,
+      { timeout: 9000 },
+    );
+  }
+  let code = "";
+  for (let i = 0; i < 3; i++) {
+    const p = await b.newPage({ viewport: { width: 960, height: 540 } });
+    pages.push(p);
+    p.on("pageerror", console.error);
+    await p.addInitScript(() => {
+      window.text = [];
+      const proto = CanvasRenderingContext2D.prototype,
+        fill = proto.fillText,
+        clear = proto.clearRect;
+      proto.clearRect = function (...args) {
+        if (this.canvas.width === 960) window.text = [];
+        return clear.apply(this, args);
+      };
+      proto.fillText = function (t, ...args) {
+        if (this.canvas.width === 960) window.text.push(t);
+        return fill.call(this, t, ...args);
+      };
+    });
+    await p.goto("http://127.0.0.1:8077");
+    await has(p, "好友房");
+    await click(p, 480, 431);
+    await has(p, "创建房间");
+    if (i) {
+      for (const d of code) {
+        const k = (Number(d) + 9) % 10;
+        await click(p, 300 + (k % 5) * 91.5, 213 + Math.floor(k / 5) * 58);
+      }
+      await click(p, 660, 444);
+    } else await click(p, 480, 444);
+    await has(p, "你是玩家");
+    code = await p.evaluate(() =>
+      window.text.find((s) => s.startsWith("房间 ")).slice(3),
+    );
+    await click(p, 480, 444);
+    await has(p, "取消准备");
+  }
+  const [a, c, d] = pages;
+  await has(a, "玩家 3");
+  await a.screenshot({ path: "/tmp/room-ready.png" });
+  await click(a, 655, 444);
+  await has(a, "掷骰");
+  await has(d, "等待玩家 1");
+  await click(a, 480, 490);
+  await has(c, "掷骰");
+  await has(d, "等待玩家 2");
+  console.log("Three browser clients joined, started and advanced a turn");
+} finally {
+  await b.close();
+}

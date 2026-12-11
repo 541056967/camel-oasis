@@ -1,0 +1,28 @@
+services:
+  rooms:
+    image: node:22-alpine
+    user: node
+    restart: unless-stopped
+    read_only: true
+    volumes:
+      - ./rooms.cjs:/opt/rooms.cjs:ro
+    command: ["node", "/opt/rooms.cjs"]
+    environment:
+      HOST: 0.0.0.0
+      NODE_ENV: production
+      WX_APPID: ${WX_APPID:?required}
+      WX_SECRET: ${WX_SECRET:?required}
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [rooms]
+    environment:
+      ROOM_DOMAIN: ${ROOM_DOMAIN:?required}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certs:/data
+      - config:/config
+volumes:
+  certs:
+  config:

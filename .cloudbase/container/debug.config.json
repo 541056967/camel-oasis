@@ -1,0 +1,20 @@
+{
+  "containers": [{ "name": "camel-rooms", "domain": "", "ip": "" }],
+  "config": {
+    "camel-rooms": {
+      "dockerfilePath": "Dockerfile",
+      "buildDir": "",
+      "containerPort": 8080,
+      "envParams": { "NODE_ENV": "development", "CLOUD_LOCAL_HTTP": "1" },
+      "cpu": 0.5,
+      "mem": 1,
+      "policyType": "cpu",
+      "policyThreshold": 60,
+      "customLogs": "stdout",
+      "initialDelaySeconds": 2,
+      "minNum": 1,
+      "maxNum": 1,
+      "remark": "本地 HTTP 调试"
+    }
+  }
+}
