@@ -147,11 +147,16 @@ function move(s: Game, r: Random) {
     stack = s.track[from],
     unit = stack.splice(stack.indexOf(c));
   if (!stack.length) delete s.track[from];
-  const dir = racing(c) ? 1 : -1,
-    landing = from + dir * steps;
-  const tile = s.tiles.find((t) => t.space === landing);
+  const dir = racing(c) ? 1 : -1;
+  const rawLanding = from + dir * steps;
+  const landing = rawLanding > 16 ? 17 : rawLanding < 1 ? 0 : rawLanding;
+  const tile =
+    landing >= 1 && landing <= 16
+      ? s.tiles.find((t) => t.space === landing)
+      : undefined;
   if (tile) s.players[tile.owner].coins++;
-  const to = landing + dir * (tile?.step ?? 0);
+  const rawTo = landing + dir * (tile?.step ?? 0);
+  const to = rawTo > 16 ? 17 : rawTo < 1 ? 0 : rawTo;
   const target = (s.track[to] ??= []);
   if (tile?.step === -1) target.unshift(...unit);
   else target.push(...unit);

@@ -54,14 +54,22 @@ export class Race {
   constructor(n: number) {
     this.state = this.before = createGame(n);
   }
+  celebrate = -1;
   get duration() {
     const m = this.state.lastMove;
-    return m ? 0.72 + 0.74 * (m.steps + Number(!!m.tile)) : 1.65;
+    const dist = m ? Math.abs(m.landing - m.from) : 0;
+    const base = m ? 0.72 + 0.74 * (dist + Number(!!m.tile)) : 1.65;
+    return base + (this.state.finished && m ? 2.5 : 0);
+  }
+  get walkDuration() {
+    const m = this.state.lastMove;
+    const dist = m ? Math.abs(m.landing - m.from) : 0;
+    return m ? 0.72 + 0.74 * (dist + Number(!!m.tile)) : 1.65;
   }
   get progress() {
     const u = Math.max(
       0,
-      Math.min(1, (this.time - 0.22) / (this.duration - 0.47)),
+      Math.min(1, (this.time - 0.22) / (this.walkDuration - 0.47)),
     );
     // Short acceleration and braking ramps leave time for each planted step.
     return (
@@ -166,7 +174,14 @@ export class Race {
         this.pickup = undefined;
         this.time = 2;
       }
+      if (this.state.finished && this.time >= this.walkDuration && this.celebrate < 0) {
+        this.celebrate = Math.max(0, this.time - this.walkDuration);
+      } else if (this.state.finished && this.celebrate >= 0) {
+        this.celebrate += dt;
+      }
       if (!this.moving && this.state.settlement) this.menu = "score";
+    } else if (this.state.finished && this.celebrate >= 0) {
+      this.celebrate += dt;
     }
   }
   pose(c: Camel) {

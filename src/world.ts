@@ -424,6 +424,44 @@ export function world(surface: Surface, stock?: Stock) {
     };
   });
 
+  // 终局冲线纸烟花（折纸彩片粒子群）
+  const confettiGroup = new T.Group();
+  confettiGroup.visible = false;
+  scene.add(confettiGroup);
+  const confettiColors = ["#e24d34", "#efb54d", "#2c8c68", "#3a7ca5", "#9b59b6", "#fff4d6"];
+  const confettiGeo = new T.BufferGeometry();
+  confettiGeo.setAttribute(
+    "position",
+    new T.Float32BufferAttribute(
+      [-0.08, 0, 0, 0, 0.14, 0.02, 0.08, 0, 0, -0.08, 0, 0, 0.08, 0, 0, 0, -0.11, -0.02],
+      3,
+    ),
+  );
+  confettiGeo.computeVertexNormals();
+  const confettiPieces = Array.from({ length: 42 }, (_, k) => {
+    const m = new T.Mesh(
+      confettiGeo,
+      materials.paper({ color: confettiColors[k % confettiColors.length], variant: "traveller" }),
+    );
+    const burst = k % 3;
+    const ang = (k / 42) * Math.PI * 2 * 3 + burst * 1.1;
+    const speed = 1.4 + ((k * 37) % 100) / 42;
+    const vy = 3.2 + ((k * 53) % 100) / 38;
+    const delay = burst * 0.22;
+    confettiGroup.add(m);
+    return {
+      m,
+      vx: Math.cos(ang) * speed,
+      vz: Math.sin(ang) * speed,
+      vy,
+      delay,
+      rx: 3 + (k % 5) * 1.3,
+      ry: 2.5 + (k % 4) * 1.4,
+      rz: 2 + (k % 6) * 0.9,
+      s: 0.75 + (k % 4) * 0.22,
+    };
+  });
+
   const traps = trapModels(scene, materials.paper({color: "#ffffff", variant: "traveller"}), surface);
   function update(d: Demo, aspect: number, follow: number, r?: Race) {
     let pos = 0,
@@ -509,6 +547,33 @@ export function world(surface: Surface, stock?: Stock) {
     }
     const [x, z] = place(pos),
       pitch = ((47 - 17 * zoom) * Math.PI) / 180;
+    // 更新终局冲线纸烟花
+    if (r?.state.finished && r.celebrate >= 0) {
+      const finPos = r.state.lastMove ? r.state.lastMove.to - 1 : pos;
+      const [fx, fz] = place(finPos);
+      confettiGroup.visible = true;
+      confettiGroup.position.set(fx, 0.9, fz);
+      const ct = r.celebrate % 2.4;
+      for (const p of confettiPieces) {
+        const lt = ct - p.delay;
+        if (lt <= 0 || lt > 1.75) {
+          p.m.visible = false;
+          continue;
+        }
+        p.m.visible = true;
+        const drag = 1 - Math.exp(-1.8 * lt);
+        p.m.position.set(
+          p.vx * drag * 0.85,
+          p.vy * lt - 2.35 * lt * lt,
+          p.vz * drag * 0.85,
+        );
+        p.m.rotation.set(lt * p.rx, lt * p.ry, lt * p.rz);
+        const fade = lt > 1.25 ? Math.max(0, 1 - (lt - 1.25) / 0.5) : 1;
+        p.m.scale.setScalar(p.s * fade);
+      }
+    } else {
+      confettiGroup.visible = false;
+    }
     const half = T.MathUtils.lerp(
       Math.max(r ? 6.4 : 5.58, 8.65 / aspect),
       Math.max(3.6, 4.6 / aspect),
