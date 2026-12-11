@@ -31,6 +31,12 @@ async function start() {
         read: () => localStorage.getItem("oasis-music") !== "off",
         save: (enabled) => localStorage.setItem("oasis-music", enabled ? "on" : "off"),
       }),
+      undefined,
+      async (current) => window.prompt("昵称（最多 6 个字）", current) ?? undefined,
+      {
+        read: () => JSON.parse(localStorage.getItem("oasis-profile") || "null") ?? undefined,
+        save: profile => localStorage.setItem("oasis-profile", JSON.stringify(profile)),
+      },
     );
     function resize() {
       canvas.style.width = innerWidth + "px";

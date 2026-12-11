@@ -14,16 +14,8 @@ import {
   colors,
 } from "./rules/index";
 import { smooth } from "./demo";
-export const names = {
-  blue: "蓝",
-  red: "红",
-  green: "绿",
-  yellow: "黄",
-  purple: "紫",
-  black: "黑",
-  white: "白",
-  grey: "灰",
-};
+import { camelNames as names, avatar, publicEntry, type Profile, type HistoryEntry } from "./players";
+export { names };
 export const order: Camel[] = [
   "blue",
   "red",
@@ -35,6 +27,12 @@ export const order: Camel[] = [
 ];
 export class Race {
   remote?: { seat: number; submit: (a: Action) => void };
+  profiles: Partial<Profile>[] = [];
+  history: HistoryEntry[] = [];
+  historyReturn = "players";
+  deadline?: number;
+  displayName(i: number) { return this.profiles[i]?.nickname || "玩家 " + (i+1); }
+  get secondsLeft() { return this.deadline === undefined ? undefined : Math.max(0, Math.ceil((this.deadline-Date.now())/1000)); }
   state: Game;
   before: Game;
   time = 2;
@@ -88,13 +86,13 @@ export class Race {
     this.pickup = this.sealing = undefined;
     this.time = 10;
     const s = this.state;
+    this.history.push(publicEntry(s,next,action));
     this.before = s;
     this.state = next;
     const m = this.state.lastMove;
     this.menu = "main";
     this.message =
-      "玩家 " +
-      (s.turn + 1) +
+      this.displayName(s.turn) +
       " · " +
       (m
         ? names[m.unit[0]] +
@@ -241,7 +239,7 @@ export function raceUI(
     rect(mid - 304, H / 2 - 173, 608, 346, cream);
     label(title, mid, H / 2 - 136, 23, ink, true);
     if (r.menu !== "score")
-      pill("返回", mid - 50, H / 2 + 110, 100, go("main"));
+      pill("返回", mid - 50, H / 2 + 110, 100, go(r.menu === "history" ? r.historyReturn : "main"));
   };
   const y = H / 2;
   if (r.menu === "score") {
@@ -255,7 +253,7 @@ export function raceUI(
       label(t, mid + x, y + b, size, c, true);
     center(
       s.finished
-        ? "终局 · 玩家 " + s.winners.map((i) => i + 1).join("、") + " 获胜"
+        ? "终局 · " + s.winners.map((i) => r.displayName(i)).join("、") + " 获胜"
         : "第 " + a.leg + " 赛段结算",
       0,
       -189,
@@ -302,7 +300,7 @@ export function raceUI(
       const delta = (v: number) => (v > 0 ? "+" + v : String(v));
       [
         String(place),
-        "玩家 " + (i + 1),
+        r.displayName(i),
         delta(a.legDelta[i]),
         ...(s.finished ? [delta(a.finalDelta[i])] : []),
         String(coins),
@@ -334,6 +332,7 @@ export function raceUI(
         );
       });
     });
+    pill("记录",mid+251,y-215,74,()=>{r.page=0;r.historyReturn="score";r.menu="history";});
     if (s.finished) {
       pill("返回大厅", mid - 256, y + 164, 126, exit);
       if (!r.remote)
@@ -350,7 +349,7 @@ export function raceUI(
         156,
         () => {
           r.menu = "main";
-          r.message = "请交给玩家 " + (s.turn + 1) + " · 新赛段开始";
+          r.message = r.displayName(s.turn) + " · 新赛段开始";
         },
         true,
       );
@@ -379,7 +378,7 @@ export function raceUI(
       const b = -86 + i * 31;
       rect(mid - 276, y + b - 14, 552, 28, i % 2 ? "#fff0ce" : "#efd6a9");
       t(v.type === "winner" ? "冠军" : "垫底", -226, b);
-      t("玩家 " + (v.owner + 1), -120, b);
+      t(r.displayName(v.owner), -120, b);
       rect(mid - 52, y + b - 12, 85, 24, inks[v.color]);
       t(names[v.color] + "骆驼", -10, b, 14, cream);
       t(v.correct ? "猜中" : "未中", 94, b);
@@ -416,13 +415,27 @@ export function raceUI(
     pill("结束并返回大厅", mid - 95, y + 10, 190, exit, true);
     return;
   }
+  if (r.menu === "history") {
+    panel("操作记录");
+    const pages = Math.max(1, Math.ceil(r.history.length / 6));
+    const start = r.history.length - 1 - r.page * 6;
+    for (let k = 0; k < 6 && start-k >= 0; k++) {
+      const e = r.history[start-k];
+      label("第 " + e.leg + " 赛段 · " + r.displayName(e.seat) + "　" + e.text, mid-281, y-88+k*30, 15, ink);
+    }
+    if (!r.history.length) label("等待首个行动", mid, y, 17, ink, true);
+    if (r.page>0) pill("较新",mid-238,y+110,94,()=>r.page--);
+    if (r.page+1<pages) pill("更早",mid+145,y+110,94,()=>r.page++);
+    return;
+  }
   if (r.menu === "players") {
     panel("玩家资产 · 本赛段");
+    pill("操作记录", mid - 285, y + 110, 112, () => { r.page=0; r.historyReturn="players"; r.menu="history"; });
     pill("退出本局", mid + 175, y + 110, 112, go("quit"));
-    s.players.forEach((p, i) =>
+    s.players.forEach((p, i) => {
+      avatar(g,mid-256,y-94+i*25,r.profiles[i]?.avatar ?? i,10);
       label(
-        "玩家 " +
-          (i + 1) +
+        r.displayName(i) +
           "     " +
           p.coins +
           " 金币     掷骰 " +
@@ -434,8 +447,8 @@ export function raceUI(
         15,
         ink,
         true,
-      ),
-    );
+      );
+    });
     return;
   }
   const rolled = s.rolled ?? [];
@@ -494,12 +507,13 @@ export function raceUI(
       " 赛段   ·   " +
       (r.moving
         ? "移动中"
-        : "玩家 " + (s.turn + 1) + "   " + s.players[s.turn].coins + " 金币"),
-    L + 12,
+        : (r.remote?.seat === s.turn ? "轮到你" : r.displayName(s.turn)) + (r.secondsLeft === undefined ? " 行动" : " · " + r.secondsLeft + " 秒")),
+    L + 42,
     29,
     17,
     ink,
   );
+  avatar(g,L+21,29,r.profiles[s.turn]?.avatar ?? s.turn);
   label("剩余骰子", L + 12, 53, 14, ink);
   s.dice.forEach((c, i) => drawDie(L + 88 + i * 24, 53, c));
   if (rolled.length) {
@@ -522,7 +536,7 @@ export function raceUI(
   pill("玩家", R - 360, 19, 72, go("players"));
   if (r.remote && r.remote.seat !== s.turn) {
     label(
-      "你是玩家 " + (r.remote.seat + 1) + " · 等待玩家 " + (s.turn + 1),
+      "等待" + r.displayName(s.turn) + "行动",
       R - 230,
       H - 40,
       16,

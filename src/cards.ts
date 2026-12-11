@@ -389,7 +389,7 @@ export function cards(
       g.scale(1 - 0.72 * t, 1 - 0.72 * t);
       ticket(c, j, 0, 0, p.angle * (1 - t) - 0.2 * Math.sin(t * Math.PI));
       g.restore();
-      text("玩家 " + (r.before.turn + 1) + " 收票", x + 105, y + 163);
+      text(r.displayName(r.before.turn) + " 收票", x + 105, y + 163);
     } else pill("返回", x - 54, y + 147, 108, () => (r.menu = "main"));
     return;
   }
@@ -724,7 +724,7 @@ export function cards(
     });
     return;
   }
-  text("最终预测  ·  玩家 " + (r.state.turn + 1), x, y - 190, 22);
+  text("最终预测  ·  " + r.displayName(r.state.turn), x, y - 190, 22);
   for (const [i, side] of (["winner", "loser"] as const).entries()) {
     const count = r.state.bets.filter((b) => b.type === side).length;
     const a = x + (i - 0.5) * 253,

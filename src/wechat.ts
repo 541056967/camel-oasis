@@ -54,6 +54,10 @@ declare const wx: {
     title: string;
     content: string;
     showCancel: boolean;
+    editable?: boolean;
+    placeholderText?: string;
+    success?: (result: {confirm: boolean; content?: string}) => void;
+    fail?: () => void;
   }): void;
 };
 async function start() {
@@ -172,6 +176,14 @@ async function start() {
           title: "骆驼快跑 · 来加入房间 " + code,
           query: "room=" + code,
         });
+      },
+      (current) => new Promise(resolve => wx.showModal({
+        title:"修改昵称", content:current, editable:true, placeholderText:"最多 6 个字",
+        showCancel:true, success:r=>resolve(r.confirm ? r.content : undefined), fail:()=>resolve(undefined),
+      })),
+      {
+        read: () => JSON.parse(String(wx.getStorageSync("oasis-profile") || "") || "null") ?? undefined,
+        save: profile => wx.setStorageSync("oasis-profile", JSON.stringify(profile)),
       },
     );
     function resize() {

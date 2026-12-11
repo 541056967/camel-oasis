@@ -1,3 +1,4 @@
+import type { ProfileStore } from "./players";
 import type { soundBank } from "./audio";
 import { online, Connect } from "./online";
 import { inside } from "./table";
@@ -15,6 +16,8 @@ export function game(
   connect: Connect,
   audio: ReturnType<typeof soundBank>,
   share?: (code: string) => void,
+  editName?: (current: string) => Promise<string | undefined>,
+  profileStore?: ProfileStore,
 ) {
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
   if (!gl) throw Error("需要 WebGL 2 才能运行纸艺赛道");
@@ -68,6 +71,8 @@ export function game(
       zones = [];
     },
     share,
+    editName,
+    profileStore,
   );
   function resize(width: number, height: number, dpr: number, l = 0, r = 0) {
     w = width;
@@ -95,7 +100,7 @@ export function game(
             : d.t < 5.1
               ? "蓝从中层带走红"
               : "绿留在原格，红仍在蓝上方";
-    const key = [title, d.running, lock, debug, low, debug ? stats : ""].join();
+    const key = [title, race?.secondsLeft, d.running, lock, debug, low, debug ? stats : ""].join();
     if (previous === key && !race?.moving) return;
     previous = key;
     actions = [];

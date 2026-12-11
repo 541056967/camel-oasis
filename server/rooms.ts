@@ -9,7 +9,8 @@ import {
   view,
   legal,
 } from "../src/rules/index";
-type Seat = {
+import { nickname, publicEntry, type Profile, type HistoryEntry } from "../src/players";
+type Seat = Profile & {
   identity?: string;
   token: string;
   ready: boolean;
@@ -19,6 +20,8 @@ type Room = {
   code: string;
   seats: Seat[];
   game?: Game;
+  history: HistoryEntry[];
+  deadline?: number;
   timer?: NodeJS.Timeout;
   expires?: NodeJS.Timeout;
 };
@@ -46,7 +49,7 @@ export function serve(
   const server = new WebSocketServer({ server: http, maxPayload: 4096 }),
     rooms = new Map<string, Room>();
   function broadcast(r: Room, action?: Action) {
-    const seats = r.seats.map((s) => ({ ready: s.ready, online: !!s.ws }));
+    const seats = r.seats.map((s) => ({ ready: s.ready, online: !!s.ws, nickname: s.nickname, avatar: s.avatar }));
     r.seats.forEach((p, seat) =>
       p.ws?.send(
         JSON.stringify({
@@ -54,6 +57,8 @@ export function serve(
           seat,
           token: p.token,
           seats,
+          history: r.history,
+          remainingMs: r.deadline === undefined ? undefined : Math.max(0,r.deadline-Date.now()),
           game: r.game && view(r.game, seat),
           action:
             action?.type === "winner" || action?.type === "loser"
@@ -65,12 +70,15 @@ export function serve(
   }
   function advance(r: Room, action?: Action) {
     clearTimeout(r.timer);
+    r.deadline = r.game && !r.game.finished ? Date.now()+timeout : undefined;
     broadcast(r, action);
     if (r.game && !r.game.finished)
       r.timer = setTimeout(() => {
         if (!r.game) return;
         const roll = { type: "roll" } as const;
-        r.game = play(r.game, r.game.turn, roll);
+        const before = r.game;
+        r.game = play(before, before.turn, roll);
+        r.history.push(publicEntry(before,r.game,roll,true));
         advance(r, roll);
       }, timeout).unref();
   }
@@ -108,7 +116,7 @@ export function serve(
             do {
               code = String(randomInt(100000, 1000000));
             } while (rooms.has(code));
-            rooms.set(code, { code, seats: [] });
+            rooms.set(code, { code, seats: [], history: [] });
           }
           const r = rooms.get(code);
           if (!r) throw Error("房间不存在");
@@ -132,6 +140,8 @@ export function serve(
             )
               throw Error("房间已满或已开局");
             me = {
+              nickname: nickname(m.profile?.nickname),
+              avatar: Number.isInteger(m.profile?.avatar) && m.profile.avatar >= 0 && m.profile.avatar < 8 ? m.profile.avatar : r.seats.length,
               identity,
               token: randomBytes(24).toString("hex"),
               ready: false,
@@ -152,6 +162,13 @@ export function serve(
           me.token = "";
           ws.close();
           if (!r.seats.length) rooms.delete(r.code);
+          return;
+        }
+        if (m.op === "profile" && !r.game) {
+          if (typeof m.nickname !== "string" || !Number.isInteger(m.avatar) || m.avatar < 0 || m.avatar > 7) throw Error("玩家资料无效");
+          me.nickname = nickname(m.nickname);
+          me.avatar = m.avatar;
+          broadcast(r);
           return;
         }
         if (m.op === "ready" && !r.game) {
@@ -175,7 +192,9 @@ export function serve(
             Object.entries(a).every(([k, v]) => m.action?.[k] === v),
           );
           if (!action) throw Error("非法操作");
-          r.game = play(r.game, i, action);
+          const before = r.game;
+          r.game = play(before, i, action);
+          r.history.push(publicEntry(before,r.game,action));
           advance(r, action);
           return;
         }

@@ -1,5 +1,7 @@
+import type { ProfileStore } from "./players";
 import { Race, Label, Button } from "./race";
 import type { Game, Action } from "./rules/index";
+import { nickname, avatar, type HistoryEntry, type Profile } from "./players";
 type Socket = { send: (data: string) => void; close: () => void };
 export type Connect = (
   open: () => void,
@@ -10,7 +12,9 @@ type Snapshot = {
   code: string;
   seat: number;
   token: string;
-  seats: { ready: boolean; online: boolean }[];
+  seats: (Partial<Profile> & { ready: boolean; online: boolean })[];
+  history?: HistoryEntry[];
+  remainingMs?: number;
   game?: Game;
   action?: Action;
   error?: string;
@@ -19,6 +23,8 @@ export function online(
   connect: Connect,
   refresh: (race?: Race) => void,
   share?: (code: string) => void,
+  editName?: (current: string) => Promise<string | undefined>,
+  profileStore?: ProfileStore,
 ) {
   let socket: Socket | undefined,
     room: Snapshot | undefined,
@@ -30,11 +36,19 @@ export function online(
   function send(data: object) {
     socket?.send(JSON.stringify(data));
   }
-  function join(request: object) {
+  function changeProfile(profile: Profile) {
+    try { profileStore?.save(profile); } catch { /* Optional local preference. */ }
+    send({op:"profile", ...profile});
+  }
+  function join(request: {op:string; code?:string; token?:string}) {
     const id = ++epoch;
     status = "正在连接…";
     socket = connect(
-      () => send(request),
+      () => {
+        let profile: Profile | undefined;
+        try { profile = profileStore?.read(); } catch { /* Use the seat default. */ }
+        send(request.op === "resume" ? request : {...request, profile});
+      },
       (data) => {
         if (id !== epoch) return;
         const m: Snapshot = JSON.parse(data);
@@ -62,6 +76,9 @@ export function online(
                 race.placing = race.pickup = race.sealing = undefined;
               }
             }
+            race.profiles = m.seats;
+            if (m.history) race.history = m.history;
+            race.deadline = typeof m.remainingMs === "number" ? Date.now() + m.remainingMs : undefined;
           }
         } else if (!room) {
           epoch++;
@@ -137,19 +154,29 @@ export function online(
             () => share(room!.code),
             true,
           );
-        room.seats.forEach((s, i) =>
+        const mine = room.seats[room.seat];
+        if (mine.avatar !== undefined) {
+          const code = room.code;
+          if (editName) pill("改昵称",x-145,y+52,125,async () => {
+            const name = await editName(mine.nickname || "");
+            if (room?.code === code && name !== undefined) changeProfile({nickname:nickname(name),avatar:room.seats[room.seat].avatar ?? 0});
+          });
+          pill("换头像",x+20,y+52,125,()=>changeProfile({nickname:mine.nickname || "",avatar:((mine.avatar ?? 0)+1)%8}));
+        }
+        room.seats.forEach((s, i) => {
+          avatar(g,x-229+(i%2)*252,y-79+Math.floor(i/2)*33,s.avatar ?? i,11);
+
           label(
-            "玩家 " +
-              (i + 1) +
+            (s.nickname || "玩家 " + (i+1)) +
               (i === 0 ? "  房主" : "") +
               "   " +
               (!s.online ? "离线" : s.ready ? "已准备" : "等待中"),
-            x - 208 + (i % 2) * 225,
-            y - 72 + Math.floor(i / 2) * 39,
+            x - 211 + (i % 2) * 252,
+            y - 79 + Math.floor(i / 2) * 33,
             16,
             s.ready ? "#a3e8bc" : "#ffedc9",
-          ),
-        );
+          );
+        });
         pill(
           room.seats[room.seat].ready ? "取消准备" : "准备",
           x - 68,

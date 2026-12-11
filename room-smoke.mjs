@@ -55,6 +55,13 @@ try {
     code = await p.evaluate(() =>
       window.text.find((s) => s.startsWith("房间 ")).slice(3),
     );
+    if (!i) {
+      p.once("dialog", dialog => dialog.accept("纸舟"));
+      await click(p, 386, 348);
+      await has(p, "纸舟");
+      await click(p, 574, 348);
+      await p.waitForFunction(() => JSON.parse(localStorage.getItem("oasis-profile")).avatar === 1);
+    } else await has(p, "纸舟");
     await click(p, 480, 444);
     await has(p, "取消准备");
   }
@@ -63,11 +70,16 @@ try {
   await a.screenshot({ path: "/tmp/room-ready.png" });
   await click(a, 655, 444);
   await has(a, "掷骰");
-  await has(d, "等待玩家 1");
+  await has(a, "轮到你");
+  await has(d, "等待纸舟");
   await click(a, 480, 490);
   await has(c, "掷骰");
   await has(d, "等待玩家 2");
-  console.log("Three browser clients joined, started and advanced a turn");
+  await click(d, 570, 46);
+  await has(d,"玩家资产");
+  await click(d, 218, 413);
+  await has(d,"第 1 赛段 · 纸舟");
+  console.log("Three clients verified profiles, turn prompts and public action history");
 } finally {
   await b.close();
 }
