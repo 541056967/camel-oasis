@@ -1,3 +1,4 @@
+import { Entrance, pen, entranceDuration } from "./entrance";
 import { trapModels, trapPhase } from "./traps";
 import { walk } from "./walk";
 import { Race, order } from "./race";
@@ -295,8 +296,33 @@ export function world(surface: Surface, stock?: Stock) {
       -0.018,
       z,
     );
+    hill.visible = !(Math.abs(x)<pen.halfWidth+1.8 && z>pen.front-1 && z<pen.back+1.8);
     hill.scale.set(1 + random() * 3, 0.3 + random() * 0.76, 1.15);
   }
+  const fence = new T.Group();
+  scene.add(fence);
+  const post = new T.CylinderGeometry(.075,.115,.64,4);
+  const board = new T.BoxGeometry(1,.105,.075);
+  const {halfWidth: edge, front, back, gate} = pen;
+  function rails(parent:T.Group,x:number,z:number,length:number,yaw=0) {
+    for(const h of [.21,.42]) {
+      const rail=mesh(parent,board,"#b98152",x,h,z);
+      rail.scale.x=length; rail.rotation.y=yaw;
+    }
+  }
+  for(const x of [-edge,edge]) {
+    rails(fence,x,(front+back)/2,back-front,Math.PI/2);
+    rails(fence,Math.sign(x)*(edge+gate)/2,front,edge-gate);
+  }
+  rails(fence,0,back,edge*2);
+  for(const [x,z] of [[-edge,front],[-gate,front],[gate,front],[edge,front],[-edge,back],[0,back],[edge,back]]) {
+    mesh(fence,post,"#9d603b",x,.32,z);
+  }
+  const doors=[-1,1].map(side=>{
+    const hinge=new T.Group();hinge.position.set(side*gate,0,front);
+    fence.add(hinge);rails(hinge,-side*gate/2,0,gate);
+    return hinge;
+  });
   const [fx, fz] = place(15);
   mesh(
     scene,
@@ -379,6 +405,7 @@ export function world(surface: Surface, stock?: Stock) {
       carry = 0,
       lean = 0,
       gait: number[] = [],
+      entry?: ReturnType<Entrance["pose"]>,
     ) => {
       if (folded.morphTargetInfluences) {
         folded.morphTargetInfluences[0] = sit;
@@ -388,12 +415,12 @@ export function world(surface: Surface, stock?: Stock) {
       }
       group.rotation.z = lean;
       const [x, z] = place(t);
-      group.position.set(x - 0.15 * tier, h + 0.065, z - 0.025 * tier);
+      group.position.set((entry?.x ?? x) - 0.15 * tier, h + 0.065, (entry?.z ?? z) - 0.025 * tier);
       const a = t * angle;
-      group.rotation.y = Math.atan2(2.55 * Math.sin(a), 6.35 * Math.cos(a));
+      group.rotation.y = entry?.yaw ?? Math.atan2(2.55 * Math.sin(a), 6.35 * Math.cos(a));
       group.scale.x = i > 4 ? -1 : 1;
       shadow.visible = h < 0.3;
-      shadow.position.set(x + 0.1, 0.05, z);
+      shadow.position.set((entry?.x ?? x) + 0.1, 0.05, entry?.z ?? z);
     };
   });
 
@@ -401,6 +428,9 @@ export function world(surface: Surface, stock?: Stock) {
   function update(d: Demo, aspect: number, follow: number, r?: Race) {
     let pos = 0,
       zoom = 0;
+    fence.visible=!!r;
+    const opening=r?.entrance;
+    doors.forEach((door,i)=>{door.rotation.y=(i?-1:1)*1.42*(opening?smooth(opening.time/.48)*(1-smooth((opening.time-5.65)/.65)):0);});
     const move = r?.state.lastMove;
     const animatingMove = !!(r?.moving && move && r.before !== r.state);
     traps((animatingMove ? r?.before : r?.state)?.tiles ?? [],
@@ -424,19 +454,22 @@ export function world(surface: Surface, stock?: Stock) {
               )
             : walk(m.from - 1, t, (m.tile?.step === -1 ? m.landing : m.to) - 1);
         }
+        const entry=opening?.pose(c);
+        const settle=entry?.settle ?? 1;
         tokens[i](
           t,
-          tier * seatPitch + hop,
-          tier,
-          sit,
-          carry,
+          tier * settle * seatPitch + hop,
+          tier * settle,
+          sit * settle,
+          carry * settle,
           -hop * 0.035,
-          gait,
+          entry?.gait ?? gait,
+          entry,
         );
         if (c === r.state.lastMove?.unit[0]) pos = t;
       });
       zoom =
-        r.moving && !r.pickup && !r.sealing && !r.placing
+        r.moving && !opening && !r.pickup && !r.sealing && !r.placing
           ? 0.55 *
             follow *
             smooth(r.time / 0.42) *
@@ -487,6 +520,7 @@ export function world(surface: Surface, stock?: Stock) {
     camera.right = half * aspect;
     camera.updateProjectionMatrix();
     const aim = new T.Vector3(x * zoom, 0.28 + 1.42 * zoom, z * zoom);
+    if (opening) aim.z += 2.5 * (1-smooth((opening.time-4)/(entranceDuration-4)));
     camera.position.set(0, 20 * Math.sin(pitch), 20 * Math.cos(pitch)).add(aim);
     camera.lookAt(aim);
     focus.copy(aim);

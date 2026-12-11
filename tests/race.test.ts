@@ -173,3 +173,35 @@ test("spectator traps engage at the landing cell and carry the whole stack", asy
     assert.equal(race.pose("red")[0], 2 + (triggered ? step : 0));
   }
 });
+
+test("entrance uses the drawn grid and unlocks the same first turn", () => {
+  const race = new Race(4);
+  const initial = structuredClone(race.state);
+  race.startEntrance();
+  race.act({type:"roll"});
+  assert.deepEqual(race.state,initial);
+  race.tick(6.2);
+  for(const [cell,stack] of Object.entries(initial.track)) {
+    for(const camel of stack) {
+      const p=race.entrance!.pose(camel);
+      const a=(Number(cell)-1)*Math.PI/8;
+      assert.ok(Math.abs(p.x-6.35*Math.sin(a))<1e-6);
+      assert.ok(Math.abs(p.z-3.72*Math.cos(a))<1e-6);
+      assert.equal(p.settle,1);
+    }
+  }
+  race.tick(.2);
+  assert.equal(race.moving,false);
+  assert.deepEqual(race.state,initial);
+});
+
+test("camels call and answer once during entrance, without catching up skipped cues", () => {
+  const race = new Race(3);
+  const sounds: string[] = [];
+  race.startEntrance();
+  for (let frame = 0; frame < 390; frame++) race.tick(1/60, cue => sounds.push(cue));
+  assert.deepEqual(sounds, ["camel-call", "camel-reply"]);
+  race.startEntrance();
+  race.tick(6.4, cue => sounds.push(cue));
+  assert.equal(sounds.length, 2);
+});

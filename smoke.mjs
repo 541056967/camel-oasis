@@ -47,7 +47,7 @@ try {
     }
     await tap(width - 330, 490, 100, "lobby");
     if (width === 1170) await tap(width / 2 + 220, 270, 100, "eight");
-    await tap(width / 2 + 95, 350, 100, "race");
+    await tap(width / 2 + 95, 350, 6500, "race");
     await tap(width - 343, 490, 100, "tickets");
     await tap(width / 2 - 250, 300, 300, "took");
     await shot(500, "received");

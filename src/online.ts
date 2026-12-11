@@ -54,12 +54,14 @@ export function online(
         const m: Snapshot = JSON.parse(data);
         status = m.error || "";
         if (!m.error) {
+          const opening = room && !room.game && request.op !== "resume";
           room = m;
           if (m.game) {
             const game = m.game;
             if (!race) {
               race = new Race(game.players.length);
               race.state = race.before = game;
+              if (opening && game.version === 0) race.startEntrance();
               race.menu = game.settlement ? "score" : "main";
               race.remote = {
                 seat: m.seat,
@@ -71,6 +73,7 @@ export function online(
                 race.receive(m.action, game);
               else {
                 race.state = race.before = game;
+                race.entrance = undefined;
                 race.time = 10;
                 race.menu = game.settlement ? "score" : "main";
                 race.placing = race.pickup = race.sealing = undefined;

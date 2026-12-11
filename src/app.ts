@@ -185,6 +185,7 @@ export function game(
         () => {
           lobby = false;
           race = new Race(seats);
+          race.startEntrance();
         },
         true,
       );
@@ -263,12 +264,15 @@ export function game(
   }
   let times: number[] = [],
     elapsed = 0;
+  let previousEntrance: Race["entrance"];
   function loop() {
     frame(loop);
     if (d.paused || !w) return;
     const now = Date.now(),
       dt = last ? (now - last) / 1000 : 0;
     last = now;
+    if (previousEntrance && previousEntrance !== race?.entrance) audio.stopEntrance();
+    previousEntrance = race?.entrance;
     d.tick(dt, audio.play);
     if (race?.moving) {
       race.tick(dt, audio.play);

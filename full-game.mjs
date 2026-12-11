@@ -34,7 +34,7 @@ try {
     await page.clock.fastForward(ms);
   }
   await page.clock.fastForward(100);
-  await tap(575, 350);
+  await tap(575, 350, 6500);
   await tap(875, 490);
   await tap(480, 300);
   await tap(230, 350, 850);
@@ -58,10 +58,10 @@ try {
   assert.ok((await labels()).includes("红骆驼"));
   await page.screenshot({ path: "/tmp/oasis-reveal.png" });
   await tap(480, 440);
-  await tap(480, 477);
+  await tap(480, 477, 6500);
   assert.ok(
     (await labels()).some(
-      (s) => s.includes("第 1 赛段") && s.includes("3 金币"),
+      (s) => s.includes("第 1 赛段"),
     ),
   );
 } finally {

@@ -1,4 +1,4 @@
-export const cues = ["shake", "die", "step-a", "step-b", "card"] as const;
+export const cues = ["shake", "die", "step-a", "step-b", "card", "camel-call", "camel-reply"] as const;
 export type Cue = (typeof cues)[number];
 
 export type Voice = { play(): void; stop(): void };
@@ -41,6 +41,10 @@ export function soundBank(
       updateMusic();
     },
     play(cue: Cue) { voices.get(cue)?.play(); },
+    stopEntrance() {
+      voices.get("camel-call")?.stop();
+      voices.get("camel-reply")?.stop();
+    },
     stop() { for (const voice of voices.values()) voice.stop(); },
   };
 }

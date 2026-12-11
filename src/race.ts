@@ -1,3 +1,4 @@
+import { Entrance, entranceDuration } from "./entrance";
 import type { Cue } from "./audio";
 import { footContact } from "./walk";
 import { springLift, trapPhase } from "./traps";
@@ -39,9 +40,12 @@ export class Race {
   menu = "main";
   space = 0;
   page = 0;
+  entrance?: Entrance;
+  startEntrance() { this.entrance = new Entrance(this.state.track); }
   rematch() {
     if (!this.state.finished || this.moving) return;
     Object.assign(this, new Race(this.state.players.length));
+    this.startEntrance();
   }
   placing?: Game["tiles"][number];
   sealing?: "winner" | "loser";
@@ -69,6 +73,7 @@ export class Race {
     );
   }
   get moving() {
+    if (this.entrance) return true;
     return this.pickup || this.sealing || this.placing
       ? this.time < 0.68
       : this.time < this.duration;
@@ -82,6 +87,7 @@ export class Race {
     this.receive(action, play(this.state, this.state.turn, action));
   }
   receive(action: Action, next: Game) {
+    this.entrance = undefined;
     this.placing = undefined;
     this.pickup = this.sealing = undefined;
     this.time = 10;
@@ -127,6 +133,17 @@ export class Race {
     return footContact(origin - 1, position);
   }
   tick(dt: number, sound?: (cue: Cue) => void) {
+    if (this.entrance) {
+      const before = this.entrance.time;
+      this.entrance.time += dt;
+      const now = this.entrance.time;
+      // After a stalled frame, only play a call still close to its visual cue.
+      const crossed = (cue: number) => before < cue && now >= cue && now - cue < 0.24;
+      if (crossed(0.40)) sound?.("camel-call");
+      if (crossed(2.48)) sound?.("camel-reply");
+      if (this.entrance.time >= entranceDuration) this.entrance = undefined;
+      return;
+    }
     if (this.moving) {
       const prior = this.time;
       const walking = !!(sound && this.state.lastMove && prior >= 0 && this.before !== this.state);
@@ -222,6 +239,11 @@ export function raceUI(
   hit: Hit,
   fibre?: CanvasImageSource,
 ) {
+  if (r.entrance) {
+    label("骆驼入场", L + 12, 36, 23, "#492b1e");
+    pill("跳过入场", R - 118, 19, 118, () => { r.entrance = undefined; });
+    return;
+  }
   if (table(r, g, W, H, label, pill, hit, project, fibre)) return;
   const s = r.state,
     mid = W / 2,
