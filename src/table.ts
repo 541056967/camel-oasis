@@ -169,9 +169,9 @@ export function table(
       circle(0, 0, 32 * scale, `rgba(26, 13, 6, ${(0.42 - 0.22 * lift).toFixed(2)})`);
       g.restore();
 
-      // 3D 折纸立方体骰子（真实三轴翻滚 -> 落地定格为清晰三面立体视角）
-      const rx = -0.46 + (1 - a) * (Math.PI * 2.4),
-        ry = 0.56 + (1 - a) * (Math.PI * 3.1),
+      // 3D 折纸立方体骰子（真实三轴翻滚 -> 落地定格为清晰三面立体视角，顶面朝上展示真实点数）
+      const rx = -0.66 + (1 - a) * (Math.PI * 2.4),
+        ry = 0.52 + (1 - a) * (Math.PI * 3.1),
         rz = (1 - a) * 1.4;
       const cX = Math.cos(rx),
         sX = Math.sin(rx),
@@ -193,7 +193,7 @@ export function table(
       };
 
       const S = 26;
-      // 6 个面定义：[法线, u轴, v轴, 点数]；正面(z=+1)在落地时朝向观众展示真实点数
+      // 6 个面定义：[法线, u轴, v轴, 点数]；顶面(y=-1)在落地时朝上展示本次真实点数
       const otherA = ((m.steps % 3) + 1) as 1 | 2 | 3,
         otherB = (((m.steps + 1) % 3) + 1) as 1 | 2 | 3;
       const faces: {
@@ -202,12 +202,12 @@ export function table(
         v: [number, number, number];
         pips: number;
       }[] = [
-        { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0], pips: m.steps },
+        { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1], pips: m.steps },
+        { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1], pips: m.steps },
+        { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0], pips: otherA },
         { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0], pips: otherA },
         { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0], pips: otherB },
-        { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], pips: otherA },
-        { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1], pips: otherB },
-        { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1], pips: m.steps },
+        { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], pips: otherB },
       ];
 
       // 按旋转后法线 z 过滤背面，并按深度排序

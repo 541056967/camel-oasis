@@ -393,14 +393,22 @@ export function cards(
     } else pill("返回", x - 54, y + 147, 108, () => (r.menu = "main"));
     return;
   }
+  const rrect = (a: number, b: number, w: number, h: number, rad: number) => {
+    g.beginPath();
+    g.moveTo(a + rad, b);
+    g.arcTo(a + w, b, a + w, b + h, rad);
+    g.arcTo(a + w, b + h, a, b + h, rad);
+    g.arcTo(a, b + h, a, b, rad);
+    g.arcTo(a, b, a + w, b, rad);
+    g.closePath();
+  };
   if (r.menu === "side") {
     // 顶部标题：格号徽章 + 主标题
     g.save();
     g.fillStyle = "rgba(42, 24, 14, 0.72)";
     g.strokeStyle = "#efb54d88";
     g.lineWidth = 1.5;
-    g.beginPath();
-    g.roundRect(x - 134, y - 183, 76, 30, 15);
+    rrect(x - 134, y - 183, 76, 30, 15);
     g.fill();
     g.stroke();
     g.restore();
@@ -673,8 +681,7 @@ export function cards(
           // 叠放位置小标签
           g.save();
           g.fillStyle = deep;
-          g.beginPath();
-          g.roundRect(-58, 81, 116, 22, 11);
+          rrect(-58, 81, 116, 22, 11);
           g.fill();
           g.restore();
           text(isSpring ? "▲ 叠在最上方" : "▼ 放在最下方", 0, 92, 13, honey);
@@ -688,8 +695,7 @@ export function cards(
     g.fillStyle = "rgba(42, 24, 14, 0.72)";
     g.strokeStyle = "#efb54d66";
     g.lineWidth = 1.2;
-    g.beginPath();
-    g.roundRect(x - 118, y + 114, 236, 28, 14);
+    rrect(x - 118, y + 114, 236, 28, 14);
     g.fill();
     g.stroke();
     g.restore();

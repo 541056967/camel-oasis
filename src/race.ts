@@ -441,6 +441,15 @@ export function raceUI(
   const rolled = s.rolled ?? [];
   const dieColor = (c: keyof typeof names) =>
     c === "grey" ? "#7a7672" : inks[c as keyof typeof inks] ?? "#7a7672";
+  const rrect = (x: number, y: number, w: number, h: number, rad: number) => {
+    g.beginPath();
+    g.moveTo(x + rad, y);
+    g.arcTo(x + w, y, x + w, y + h, rad);
+    g.arcTo(x + w, y + h, x, y + h, rad);
+    g.arcTo(x, y + h, x, y, rad);
+    g.arcTo(x, y, x + w, y, rad);
+    g.closePath();
+  };
   const drawDie = (cx: number, cy: number, c: keyof typeof names, steps?: number) => {
     const sz = 18,
       half = sz / 2;
@@ -448,8 +457,7 @@ export function raceUI(
     g.fillStyle = dieColor(c);
     g.strokeStyle = "#43261b44";
     g.lineWidth = 1;
-    g.beginPath();
-    g.roundRect(cx - half, cy - half, sz, sz, 4);
+    rrect(cx - half, cy - half, sz, sz, 4);
     g.fill();
     g.stroke();
     if (steps != null) {
