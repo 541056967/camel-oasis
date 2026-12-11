@@ -8,7 +8,7 @@ import type { Stock } from "./paper";
 import { foldState, seatPitch } from "./saddle";
 import { createMaterials } from "../vendor/pt/materials.js";
 import { createLights } from "../vendor/pt/lights.js";
-import { camel, palm, pyramid, dune } from "./folds";
+import { camel, palm, pyramid, dune, cactus, agave } from "./folds";
 
 import * as T from "three";
 import { Demo, smooth } from "./demo";
@@ -284,6 +284,29 @@ export function world(surface: Surface, stock?: Stock) {
       leaf.rotation.y = a;
       leaf.rotation.x = -0.14 + (j % 2) * 0.24;
     }
+  }
+  const cactiGeos = [cactus(0), cactus(1)] as const;
+  for (const [x, z, scale, yaw, variant] of [
+    [-10.35, -1.95, 1.0, 0.4, 0],
+    [-9.95, 3.35, 0.86, 1.3, 1],
+    [10.25, -2.35, 0.98, -0.5, 0],
+    [9.85, 1.85, 0.86, 2.5, 1],
+  ] as const) {
+    oval(x + 0.12, z, 0.36 * scale, 0.16 * scale, "#ce9657", 0.04);
+    const plant = mesh(scene, cactiGeos[variant], "#ffffff", x, 0, z);
+    plant.scale.setScalar(scale);
+    plant.rotation.y = yaw;
+  }
+  const agaveGeo = agave();
+  for (const [x, z, scale, yaw] of [
+    [-9.85, -1.48, 0.86, 0.3],
+    [9.78, -1.88, 0.84, 0.8],
+    [-3.95, -0.35, 0.78, 0.6],
+  ] as const) {
+    oval(x + 0.07, z, 0.3 * scale, 0.14 * scale, "#ce9657", 0.036);
+    const rosette = mesh(scene, agaveGeo, "#ffffff", x, 0, z);
+    rosette.scale.setScalar(scale);
+    rosette.rotation.y = yaw;
   }
   const sandbank = dune();
   for (let i = 0; i < 54; i++) {

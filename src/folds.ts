@@ -242,3 +242,129 @@ export function dune() {
   }
   return p.geometry();
 }
+
+function flutedColumn(
+  p: Paper,
+  cx: number,
+  cz: number,
+  y0: number,
+  y1: number,
+  rBot: number,
+  rTop: number,
+  capH: number,
+  sides = 6,
+) {
+  const ring = (y: number, r: number): P[] =>
+    Array.from({ length: sides }, (_, i) => {
+      const a = (i * Math.PI * 2) / sides;
+      return [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
+    });
+  const bot = ring(y0, rBot);
+  const top = ring(y1, rTop);
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    const tint = i % 2 ? "#3f7d5b" : "#679a58";
+    const shade = [1, 0.86, 1.08, 0.92][i % 4];
+    p.face(bot[i], bot[j], top[j], tint, shade);
+    p.face(bot[i], top[j], top[i], tint, shade * 0.94);
+  }
+  p.fan([cx, y1 + capH, cz], top, "#58915c");
+}
+
+function cactusArm(
+  p: Paper,
+  side: 1 | -1,
+  yJoint: number,
+  reach: number,
+  yTop: number,
+  r = 0.088,
+) {
+  const x0 = side * 0.09;
+  const x1 = side * reach;
+  const yMid = yJoint + 0.05;
+  const sides = 5;
+  const tube = (x: number, y: number, rad: number): P[] =>
+    Array.from({ length: sides }, (_, i) => {
+      const a = (i * Math.PI * 2) / sides;
+      return [x, y + Math.cos(a) * rad, Math.sin(a) * rad];
+    });
+  const start = tube(x0, yJoint, r * 0.92);
+  const bend = tube(x1, yMid, r);
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    const tint = i % 2 ? "#3d7a58" : "#629656";
+    if (side > 0) {
+      p.face(start[i], bend[i], bend[j], tint, 0.96);
+      p.face(start[i], bend[j], start[j], tint, 0.88);
+    } else {
+      p.face(start[i], bend[j], bend[i], tint, 0.96);
+      p.face(start[i], start[j], bend[j], tint, 0.88);
+    }
+  }
+  flutedColumn(p, x1, 0, yMid - r * 0.35, yTop, r, r * 0.86, 0.075, 5);
+}
+
+function blossom(p: Paper, cx: number, cy: number, cz: number, tint: string) {
+  const petals = 5;
+  for (let i = 0; i < petals; i++) {
+    const a = (i * Math.PI * 2) / petals;
+    const b = ((i + 0.45) * Math.PI * 2) / petals;
+    const tip: P = [cx + Math.cos(a) * 0.085, cy + 0.065, cz + Math.sin(a) * 0.085];
+    const left: P = [cx + Math.cos(a - 0.38) * 0.032, cy, cz + Math.sin(a - 0.38) * 0.032];
+    const right: P = [cx + Math.cos(b) * 0.032, cy, cz + Math.sin(b) * 0.032];
+    p.face(left, tip, right, tint, i % 2 ? 1.06 : 0.9);
+  }
+}
+
+export function cactus(variant: 0 | 1 = 0) {
+  const p = new Paper();
+  if (variant === 0) {
+    flutedColumn(p, 0, 0, 0, 1.12, 0.145, 0.125, 0.1, 6);
+    cactusArm(p, 1, 0.46, 0.34, 0.88, 0.088);
+    cactusArm(p, -1, 0.62, 0.31, 0.98, 0.082);
+    blossom(p, 0, 1.21, 0, "#e1613d");
+  } else {
+    flutedColumn(p, 0, 0, 0, 0.88, 0.135, 0.118, 0.09, 6);
+    cactusArm(p, -1, 0.38, 0.28, 0.72, 0.08);
+    flutedColumn(p, 0.21, 0.08, 0, 0.44, 0.095, 0.082, 0.068, 5);
+    blossom(p, 0, 0.96, 0, "#efb343");
+  }
+  return p.geometry();
+}
+
+export function agave() {
+  const p = new Paper();
+  const layers: [number, number, number, number, number, string, string][] = [
+    [6, 0, 0.42, 0.15, 0.11, "#457e5d", "#6d9855"],
+    [5, Math.PI / 5, 0.31, 0.26, 0.085, "#568f67", "#80a95b"],
+  ];
+  for (const [count, offset, length, height, halfW, leftTint, rightTint] of layers) {
+    for (let i = 0; i < count; i++) {
+      const a = offset + (i * Math.PI * 2) / count;
+      const ca = Math.cos(a),
+        sa = Math.sin(a);
+      const px = -sa * halfW,
+        pz = ca * halfW;
+      const base: P = [ca * 0.04, 0.02, sa * 0.04];
+      const mid: P = [ca * length * 0.48, height * 0.56, sa * length * 0.48];
+      const left: P = [mid[0] + px, height * 0.38, mid[2] + pz];
+      const right: P = [mid[0] - px, height * 0.38, mid[2] - pz];
+      const tip: P = [ca * length, height, sa * length];
+      p.face(base, left, mid, leftTint, 0.92);
+      p.face(mid, left, tip, leftTint, 1.06);
+      p.face(base, mid, right, rightTint, 0.94);
+      p.face(mid, tip, right, rightTint, 1.08);
+    }
+  }
+  p.fan(
+    [0, 0.19, 0],
+    [
+      [0.06, 0.04, 0],
+      [0, 0.04, 0.06],
+      [-0.06, 0.04, 0],
+      [0, 0.04, -0.06],
+    ],
+    "#d8b566",
+  );
+  return p.geometry();
+}
