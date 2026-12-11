@@ -2,6 +2,7 @@ import { colors, Color, legal } from "./rules/index";
 import type { Race, Label, Button } from "./race";
 import type { Hit } from "./table";
 import { smooth } from "./demo";
+
 const inks = {
   red: "#a63d27",
   blue: "#235678",
@@ -9,6 +10,97 @@ const inks = {
   yellow: "#af691b",
   purple: "#734370",
 };
+
+const theme: Record<
+  Color,
+  {
+    main: string;
+    deep: string;
+    light: string;
+    skyTop: string;
+    skyMid: string;
+    skyBot: string;
+    sun: string;
+    duneFar: string;
+    duneNear: string;
+    emblemSides: number;
+  }
+> = {
+  red: {
+    main: "#a63d27",
+    deep: "#6e2315",
+    light: "#d46a4d",
+    skyTop: "#f4cbb0",
+    skyMid: "#fae7c8",
+    skyBot: "#ecc38c",
+    sun: "#e89843",
+    duneFar: "#d99d66",
+    duneNear: "#bd7442",
+    emblemSides: 4,
+  },
+  blue: {
+    main: "#235678",
+    deep: "#14354c",
+    light: "#4e89ae",
+    skyTop: "#cde3ea",
+    skyMid: "#f5ebd3",
+    skyBot: "#e6c792",
+    sun: "#eab153",
+    duneFar: "#cfa56d",
+    duneNear: "#b38049",
+    emblemSides: 3,
+  },
+  green: {
+    main: "#24614e",
+    deep: "#153d30",
+    light: "#4b967d",
+    skyTop: "#d2eadc",
+    skyMid: "#f7ecd2",
+    skyBot: "#e6ca93",
+    sun: "#ebb455",
+    duneFar: "#d2ab6f",
+    duneNear: "#b5844a",
+    emblemSides: 5,
+  },
+  yellow: {
+    main: "#af691b",
+    deep: "#74410d",
+    light: "#dc9942",
+    skyTop: "#f7dfb3",
+    skyMid: "#fbf0d3",
+    skyBot: "#e8c488",
+    sun: "#e29a3b",
+    duneFar: "#d8a665",
+    duneNear: "#b97f3f",
+    emblemSides: 6,
+  },
+  purple: {
+    main: "#734370",
+    deep: "#4a2748",
+    light: "#a771a3",
+    skyTop: "#e5d1e4",
+    skyMid: "#f7ead3",
+    skyBot: "#e4c292",
+    sun: "#e7aa52",
+    duneFar: "#cfa172",
+    duneNear: "#b07c54",
+    emblemSides: 7,
+  },
+};
+
+const mutedTheme = {
+  main: "#706556",
+  deep: "#4a4238",
+  light: "#998e7d",
+  skyTop: "#dfd7c7",
+  skyMid: "#eee7d8",
+  skyBot: "#d5cab6",
+  sun: "#c7ba9f",
+  duneFar: "#b9ae98",
+  duneNear: "#9e927c",
+  emblemSides: 4,
+};
+
 const names = {
   red: "红",
   blue: "蓝",
@@ -16,9 +108,540 @@ const names = {
   yellow: "黄",
   purple: "紫",
 };
+
 const paper = "#f7e2b5",
+  cream = "#fff3d6",
   ink = "#43261b",
-  honey = "#efb54d";
+  honey = "#efb54d",
+  serif = "Georgia, 'Songti SC', 'Noto Serif CJK SC', serif";
+
+function poly(g: CanvasRenderingContext2D, pts: number[][], fill: string) {
+  g.beginPath();
+  pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+  g.closePath();
+  g.fillStyle = fill;
+  g.fill();
+}
+
+function circle(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  fill: string,
+) {
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fillStyle = fill;
+  g.fill();
+}
+
+function rrectPath(
+  g: CanvasRenderingContext2D,
+  a: number,
+  b: number,
+  w: number,
+  h: number,
+  rad: number,
+) {
+  g.beginPath();
+  g.moveTo(a + rad, b);
+  g.arcTo(a + w, b, a + w, b + h, rad);
+  g.arcTo(a + w, b + h, a, b + h, rad);
+  g.arcTo(a, b + h, a, b, rad);
+  g.arcTo(a, b, a + w, b, rad);
+  g.closePath();
+}
+
+function archPath(
+  g: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  topY: number,
+  shoulder = 22,
+) {
+  const hw = w / 2,
+    botY = topY + h,
+    sy = topY + shoulder;
+  g.beginPath();
+  g.moveTo(-hw, botY);
+  g.lineTo(-hw, sy);
+  g.quadraticCurveTo(-hw, topY + 4, 0, topY);
+  g.quadraticCurveTo(hw, topY + 4, hw, sy);
+  g.lineTo(hw, botY);
+  g.closePath();
+}
+
+function star(
+  g: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  fill: string,
+) {
+  const m = r * 0.36;
+  poly(
+    g,
+    [
+      [cx, cy - r],
+      [cx + m, cy - m],
+      [cx + r, cy],
+      [cx + m, cy + m],
+      [cx, cy + r],
+      [cx - m, cy + m],
+      [cx - r, cy],
+      [cx - m, cy - m],
+    ],
+    fill,
+  );
+}
+
+// Multi-facet origami camel matching the 3D folded model's creases, cream saddle flap & emblem.
+function drawOrigamiCamel(
+  g: CanvasRenderingContext2D,
+  pal: { main: string; deep: string; light: string; emblemSides: number },
+  detailed = true,
+) {
+  // Subtle contact shadow under hooves
+  g.save();
+  g.fillStyle = "#52301a44";
+  g.beginPath();
+  g.ellipse(-1, 16.5, 25, 3.2, 0, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+
+  // Far legs (darker crease plane behind torso)
+  poly(
+    g,
+    [
+      [-20, 4],
+      [-13, 4],
+      [-15, 16],
+      [-21, 16],
+    ],
+    pal.deep,
+  );
+  poly(
+    g,
+    [
+      [8, 4],
+      [15, 4],
+      [14, 16],
+      [8, 16],
+    ],
+    pal.deep,
+  );
+
+  // Tail fold
+  poly(
+    g,
+    [
+      [-23, -3],
+      [-33, 6],
+      [-30, 9],
+      [-22, 2],
+    ],
+    pal.deep,
+  );
+
+  // Rear torso + hump dark back slope
+  poly(
+    g,
+    [
+      [-25, -4],
+      [-15, -7],
+      [-7, -20],
+      [-4, 5],
+      [-23, 4],
+    ],
+    pal.main,
+  );
+  // Sunlit hump front facet
+  poly(
+    g,
+    [
+      [-7, -20],
+      [7, -6],
+      [-4, 5],
+      [-14, -5],
+    ],
+    pal.light,
+  );
+  // Front chest & belly fold
+  poly(
+    g,
+    [
+      [-4, 5],
+      [7, -6],
+      [15, -5],
+      [19, 5],
+      [6, 6],
+    ],
+    pal.main,
+  );
+  // Lower belly crease shadow
+  poly(
+    g,
+    [
+      [-22, 4],
+      [-4, 5],
+      [18, 5],
+      [10, 8],
+      [-15, 8],
+    ],
+    pal.deep,
+  );
+
+  // Near legs (lit upper thigh + shaded lower fold)
+  poly(
+    g,
+    [
+      [-24, 1],
+      [-16, 4],
+      [-21, 16.5],
+      [-27, 16.5],
+    ],
+    pal.main,
+  );
+  poly(
+    g,
+    [
+      [-24, 1],
+      [-19, 4],
+      [-24, 16.5],
+      [-27, 16.5],
+    ],
+    pal.light,
+  );
+  poly(
+    g,
+    [
+      [12, 0],
+      [19, 3],
+      [23, 16.5],
+      [17, 16.5],
+    ],
+    pal.main,
+  );
+  poly(
+    g,
+    [
+      [12, 0],
+      [16, 2],
+      [19, 16.5],
+      [17, 16.5],
+    ],
+    pal.light,
+  );
+
+  // Neck: two crisp folded facets
+  poly(
+    g,
+    [
+      [9, -5],
+      [17, -24],
+      [23, -15],
+      [18, 4],
+    ],
+    pal.main,
+  );
+  poly(
+    g,
+    [
+      [9, -5],
+      [17, -24],
+      [19.5, -14],
+      [14, 1],
+    ],
+    pal.light,
+  );
+
+  // Ear
+  poly(
+    g,
+    [
+      [16.5, -23],
+      [14.5, -31],
+      [21.5, -24.5],
+    ],
+    pal.deep,
+  );
+  // Head & muzzle facets
+  poly(
+    g,
+    [
+      [16, -24],
+      [23, -25.5],
+      [34, -22],
+      [31.5, -16],
+      [21, -15.5],
+    ],
+    pal.main,
+  );
+  poly(
+    g,
+    [
+      [16, -24],
+      [23, -25.5],
+      [34, -22],
+      [23.5, -20],
+    ],
+    pal.light,
+  );
+
+  // Origami saddle flap (cream reverse paper + golden inner trim + unique polygon emblem)
+  poly(
+    g,
+    [
+      [-16, -6.5],
+      [6, -6.5],
+      [-5, 6.5],
+    ],
+    cream,
+  );
+  poly(
+    g,
+    [
+      [-13, -5.8],
+      [3.5, -5.8],
+      [-5, 4.2],
+    ],
+    honey,
+  );
+  if (detailed) {
+    const n = pal.emblemSides;
+    const pts: number[][] = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i * Math.PI * 2) / n - Math.PI / 2;
+      pts.push([-5 + Math.cos(a) * 3.1, -1.8 + Math.sin(a) * 3.1]);
+    }
+    poly(g, pts, ink);
+  }
+
+  // Crisp paper eye + highlight glint
+  circle(g, 23.5, -21, 1.8, "#291e1a");
+  circle(g, 24.1, -21.5, 0.65, cream);
+}
+
+// Layered papercut desert vignette framed inside an Arabian pointed arch cutout.
+function drawArchScene(
+  g: CanvasRenderingContext2D,
+  pal: (typeof theme)[Color] | typeof mutedTheme,
+  w: number,
+  h: number,
+  topY: number,
+  shoulder: number,
+  camelY: number,
+  camelScale: number,
+  ornament?: "sun" | "crown" | "hourglass",
+) {
+  g.save();
+  archPath(g, w, h, topY, shoulder);
+  g.fillStyle = pal.skyMid;
+  g.fill();
+  g.clip();
+
+  const hw = w / 2,
+    botY = topY + h;
+  const sky = g.createLinearGradient?.(0, topY, 0, botY);
+  if (sky) {
+    sky.addColorStop(0, pal.skyTop);
+    sky.addColorStop(0.58, pal.skyMid);
+    sky.addColorStop(1, pal.skyBot);
+    g.fillStyle = sky;
+    g.fillRect(-hw - 2, topY - 2, w + 4, h + 4);
+  } else {
+    g.fillStyle = pal.skyMid;
+    g.fillRect(-hw - 2, topY - 2, w + 4, h + 4);
+  }
+
+  // Haloed paper sun disk behind the camel
+  const hasTopEmblem = ornament === "crown" || ornament === "hourglass";
+  const sunY = topY + h * (hasTopEmblem ? 0.52 : 0.45);
+  circle(g, 3, sunY, w * 0.24, "#fff5db88");
+  circle(g, 3, sunY, w * 0.18, pal.sun);
+
+  // Subtle decorative stars in the upper arch sky
+  star(g, -hw * 0.56, topY + shoulder * 0.9, 3.0, "#fff5d8cc");
+  star(g, hw * 0.56, topY + shoulder * 0.98, 2.4, "#fff5d8bb");
+  if (ornament === "crown") {
+    poly(
+      g,
+      [
+        [-7, topY + 12.5],
+        [-5.5, topY + 7.2],
+        [-2, topY + 10.2],
+        [0, topY + 5.8],
+        [2, topY + 10.2],
+        [5.5, topY + 7.2],
+        [7, topY + 12.5],
+      ],
+      "#c98422",
+    );
+    poly(
+      g,
+      [
+        [-6.2, topY + 11.8],
+        [-5, topY + 7.8],
+        [-2, topY + 10.4],
+        [0, topY + 6.5],
+        [2, topY + 10.4],
+        [5, topY + 7.8],
+        [6.2, topY + 11.8],
+      ],
+      honey,
+    );
+  } else if (ornament === "hourglass") {
+    poly(
+      g,
+      [
+        [-4.5, topY + 6.5],
+        [4.5, topY + 6.5],
+        [0, topY + 10.5],
+        [4.5, topY + 14.5],
+        [-4.5, topY + 14.5],
+        [0, topY + 10.5],
+      ],
+      "#7e557c",
+    );
+  }
+
+  // Distant paper pyramid silhouette
+  const horizonY = botY - h * 0.24;
+  poly(
+    g,
+    [
+      [-hw * 0.82, horizonY + 8],
+      [-hw * 0.44, horizonY - 14],
+      [-hw * 0.16, horizonY + 8],
+    ],
+    "#e5be84",
+  );
+  poly(
+    g,
+    [
+      [-hw * 0.44, horizonY - 14],
+      [-hw * 0.32, horizonY + 8],
+      [-hw * 0.16, horizonY + 8],
+    ],
+    "#cfa064",
+  );
+
+  // Layered cut-paper dunes
+  poly(
+    g,
+    [
+      [-hw - 2, botY + 2],
+      [-hw - 2, horizonY + 3],
+      [-hw * 0.35, horizonY - 3],
+      [hw * 0.22, horizonY + 4],
+      [hw * 0.72, horizonY - 4],
+      [hw + 2, horizonY + 2],
+      [hw + 2, botY + 2],
+    ],
+    pal.duneFar,
+  );
+  poly(
+    g,
+    [
+      [-hw - 2, botY + 2],
+      [-hw - 2, botY - 8],
+      [-hw * 0.28, horizonY + 5],
+      [hw * 0.38, botY - 9],
+      [hw + 2, horizonY + 4],
+      [hw + 2, botY + 2],
+    ],
+    pal.duneNear,
+  );
+  // Crisp paper cut highlight edge on the near dune
+  g.beginPath();
+  g.moveTo(-hw - 2, botY - 8);
+  g.lineTo(-hw * 0.28, horizonY + 5);
+  g.lineTo(hw * 0.38, botY - 9);
+  g.lineTo(hw + 2, horizonY + 4);
+  g.strokeStyle = "#fff1cf88";
+  g.lineWidth = 1.1;
+  g.stroke();
+
+  // Folded origami camel hero
+  g.save();
+  g.translate(0, camelY);
+  g.scale(camelScale, camelScale);
+  drawOrigamiCamel(g, pal, true);
+  g.restore();
+
+  // Inner cutout shadow along the arch for layered papercut depth
+  g.strokeStyle = "#2e160a44";
+  g.lineWidth = 5;
+  archPath(g, w, h, topY, shoulder);
+  g.stroke();
+  g.restore();
+
+  // Delicate gilt trim around the arch
+  g.save();
+  g.strokeStyle = honey;
+  g.lineWidth = 1.4;
+  archPath(g, w, h, topY, shoulder);
+  g.stroke();
+  g.restore();
+}
+
+function drawEmbossedValue(
+  g: CanvasRenderingContext2D,
+  value: number,
+  col: string,
+  deep: string,
+  cy: number,
+) {
+  // Medal tone distinguishes ticket tier (+5 warm gold, +3 ivory silver, +2 sand copper)
+  const rim = value >= 5 ? "#efb54d" : value === 3 ? "#e8d6b2" : "#d19b66";
+  const face = value >= 5 ? "#fff6dc" : value === 3 ? "#fbf2de" : "#f7e5c2";
+
+  g.save();
+  g.shadowColor = "#2a140844";
+  g.shadowBlur = 3;
+  g.shadowOffsetY = 1.5;
+  rrectPath(g, -30, cy - 15.5, 60, 31, 15.5);
+  g.fillStyle = rim;
+  g.fill();
+  g.restore();
+
+  rrectPath(g, -27.5, cy - 13, 55, 26, 13);
+  g.fillStyle = face;
+  g.fill();
+
+  g.save();
+  g.strokeStyle = col + "55";
+  g.lineWidth = 0.9;
+  g.setLineDash([2.2, 2.2]);
+  rrectPath(g, -24.5, cy - 10.5, 49, 21, 10.5);
+  g.stroke();
+  g.restore();
+
+  // Decorative side dots
+  circle(g, -36, cy, 2, honey);
+  circle(g, 36, cy, 2, honey);
+
+  // Embossed serif +value typography
+  g.save();
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = "900 17px " + serif;
+  g.fillStyle = "#dfcaa0";
+  g.fillText("+", -10, cy + 0.5);
+  g.fillStyle = col;
+  g.fillText("+", -10.5, cy - 0.5);
+
+  g.font = "900 26px " + serif;
+  g.fillStyle = "#dfcaa0";
+  g.fillText(String(value), 6, cy + 2);
+  g.fillStyle = deep;
+  g.fillText(String(value), 5.3, cy + 0.8);
+  g.fillStyle = col;
+  g.fillText(String(value), 5, cy - 0.2);
+  g.restore();
+}
+
 export function drawCamelThumb(
   g: CanvasRenderingContext2D,
   c: Color,
@@ -26,65 +649,13 @@ export function drawCamelThumb(
   b: number,
   scale = 0.38,
 ) {
-  const col = inks[c];
-  const path = (pts: number[][], fill: string) => {
-    g.beginPath();
-    pts.forEach(([px, py]) => g.lineTo(px, py));
-    g.closePath();
-    g.fillStyle = fill;
-    g.fill();
-  };
   g.save();
   g.translate(a, b);
   g.scale(-scale, scale);
-  path(
-    [
-      [-32, 8],
-      [-24, -6],
-      [-16, -7],
-      [-8, -19],
-      [5, -7],
-      [10, -5],
-      [17, -23],
-      [15, -30],
-      [23, -24],
-      [33, -22],
-      [31, -16],
-      [23, -15],
-      [18, 4],
-      [22, 16],
-      [15, 16],
-      [8, 5],
-      [-12, 5],
-      [-19, 16],
-      [-25, 16],
-      [-23, 0],
-    ],
-    col,
-  );
-  path(
-    [
-      [-24, -6],
-      [-8, -19],
-      [3, -6],
-      [-7, 2],
-    ],
-    "#ffffff44",
-  );
-  path(
-    [
-      [-16, -5],
-      [5, -5],
-      [-6, 4],
-    ],
-    paper,
-  );
-  g.beginPath();
-  g.arc(23, -21, 1.5, 0, Math.PI * 2);
-  g.fillStyle = paper;
-  g.fill();
+  drawOrigamiCamel(g, theme[c], false);
   g.restore();
 }
+
 export function drawTicketThumb(
   g: CanvasRenderingContext2D,
   c: Color,
@@ -95,112 +666,60 @@ export function drawTicketThumb(
   angle: number,
   label: Label,
 ) {
-  const s = h / 153,
-    u = 52,
-    v = 76.5,
-    col = inks[c];
-  const rect = (x: number, y: number, w: number, hh: number, fill: string) => {
-    g.fillStyle = fill;
-    g.fillRect(x, y, w, hh);
-  };
-  const path = (pts: number[][], fill: string) => {
-    g.beginPath();
-    pts.forEach(([px, py]) => g.lineTo(px, py));
-    g.closePath();
-    g.fillStyle = fill;
-    g.fill();
-  };
-  const dot = (x: number, y: number, r: number, fill: string) => {
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fillStyle = fill;
-    g.fill();
-  };
+  const s = h / 158,
+    u = 53,
+    v = 79,
+    pal = theme[c];
   g.save();
   g.translate(a, b);
   g.rotate(angle);
   g.scale(s, s);
-  // 投影与纸边
-  rect(-u + 4, -v + 5, 104, 153, "#a57b5188");
-  rect(-u, -v, 104, 153, paper);
-  rect(-u + 4, -v + 4, 96, 145, col);
-  rect(-u + 6.5, -v + 6.5, 91, 140, paper);
-  rect(-u + 8, -v + 8, 88, 137, col);
-  // 标题
-  label(names[c] + "骆驼", 0, -55, 16, paper, true);
-  // 中间画框 + 折纸骆驼
-  rect(-44, -40, 88, 80, paper);
-  g.save();
-  g.translate(0, -11);
-  g.scale(0.86, 0.86);
-  dot(2, -4, 21, "#dfa64f");
-  path(
+
+  // Drop shadow & layered paper card stock
+  g.fillStyle = "#8a603b88";
+  g.fillRect(-u + 4, -v + 5, u * 2, v * 2);
+  g.fillStyle = paper;
+  g.fillRect(-u, -v, u * 2, v * 2);
+  g.fillStyle = pal.main;
+  g.fillRect(-u + 4, -v + 4, u * 2 - 8, v * 2 - 8);
+  g.fillStyle = paper;
+  g.fillRect(-u + 6.5, -v + 6.5, u * 2 - 13, v * 2 - 13);
+  g.fillStyle = pal.main;
+  g.fillRect(-u + 8, -v + 8, u * 2 - 16, v * 2 - 16);
+
+  // Header
+  label(names[c] + "骆驼", 0, -58, 15, cream, true);
+  // Arch cutout with folded camel
+  drawArchScene(g, pal, 80, 62, -45, 19, -7, 0.86);
+  // Embossed ticket score seal
+  drawEmbossedValue(g, value, pal.main, pal.deep, 32);
+  // Footer strip (leaves clean breathing room for the curled bottom-right corner)
+  g.fillStyle = pal.deep;
+  g.fillRect(-43, 51, 86, 16);
+  label("二 +1 · 其余 −1", -1, 59, 9.5, cream, true);
+
+  // Curled bottom-right paper corner
+  poly(
+    g,
     [
-      [-43, 15],
-      [-20, 5],
-      [9, 14],
-      [27, 6],
-      [43, 15],
-    ],
-    "#c18546",
-  );
-  path(
-    [
-      [-32, 8],
-      [-24, -6],
-      [-16, -7],
-      [-8, -19],
-      [5, -7],
-      [10, -5],
-      [17, -23],
-      [15, -30],
-      [23, -24],
-      [33, -22],
-      [31, -16],
-      [23, -15],
-      [18, 4],
-      [22, 16],
-      [15, 16],
-      [8, 5],
-      [-12, 5],
-      [-19, 16],
-      [-25, 16],
-      [-23, 0],
-    ],
-    col,
-  );
-  path(
-    [
-      [-16, -5],
-      [5, -5],
-      [-6, 4],
-    ],
-    paper,
-  );
-  g.restore();
-  // 票面金额
-  label("+" + value, 0, 23, 30, col, true);
-  label("第二 +1", 0, 51, 12, paper, true);
-  label("其余 −1", 0, 64, 11, paper, true);
-  // 右下角折角
-  path(
-    [
-      [u - 13, v],
-      [u, v - 13],
+      [u - 10, v],
+      [u, v - 10],
       [u, v],
     ],
     "#d6b582",
   );
-  path(
+  poly(
+    g,
     [
-      [u - 13, v],
-      [u - 3, v - 12],
-      [u - 2, v - 3],
+      [u - 10, v],
+      [u - 2.5, v - 9.5],
+      [u - 1.5, v - 2.5],
     ],
     "#fff1cd",
   );
   g.restore();
 }
+
 export function placement(i: number, j: number) {
   const a = i * 2.71 + j * 4.12;
   return {
@@ -209,6 +728,7 @@ export function placement(i: number, j: number) {
     angle: Math.sin(a + 0.7) * 0.128,
   };
 }
+
 export function cards(
   r: Race,
   g: CanvasRenderingContext2D,
@@ -227,19 +747,49 @@ export function cards(
     g.fillStyle = c;
     g.fillRect(a, b, w, h);
   };
-  const path = (pts: number[][], c: string) => {
-    g.beginPath();
-    pts.forEach(([a, b]) => g.lineTo(a, b));
-    g.closePath();
-    g.fillStyle = c;
-    g.fill();
-  };
-  const dot = (a: number, b: number, n: number, c: string) => {
-    g.beginPath();
-    g.arc(a, b, n, 0, Math.PI * 2);
-    g.fillStyle = c;
-    g.fill();
-  };
+  const path = (pts: number[][], c: string) => poly(g, pts, c);
+  const dot = (a: number, b: number, n: number, c: string) =>
+    circle(g, a, b, n, c);
+  const rrect = (a: number, b: number, w: number, h: number, rad: number) =>
+    rrectPath(g, a, b, w, h, rad);
+
+  function cardOutline(w: number, h: number, notchY?: number) {
+    const u = w / 2,
+      v = h / 2;
+    if (notchY === undefined) {
+      return [
+        [-u + 4, -v],
+        [0, -v + 0.6],
+        [u - 3, -v],
+        [u, -v + 4],
+        [u - 0.6, 0],
+        [u, v - 5],
+        [u - 4, v],
+        [-u + 5, v - 0.6],
+        [-u, v - 3],
+        [-u + 0.4, -v + 3],
+      ];
+    }
+    // Ticket stub with symmetric semi-cut notches on left & right edges
+    return [
+      [-u + 4, -v],
+      [0, -v + 0.5],
+      [u - 3, -v],
+      [u, -v + 4],
+      [u - 0.4, notchY - 6],
+      [u - 5.2, notchY],
+      [u - 0.4, notchY + 6],
+      [u, v - 5],
+      [u - 4, v],
+      [-u + 5, v - 0.5],
+      [-u, v - 3],
+      [-u + 0.4, notchY + 6],
+      [-u + 5.2, notchY],
+      [-u + 0.4, notchY - 6],
+      [-u + 0.4, -v + 3],
+    ];
+  }
+
   function sheet(
     a: number,
     b: number,
@@ -249,21 +799,11 @@ export function cards(
     col: string,
     draw: () => void,
     click?: () => void,
+    notchY?: number,
   ) {
     const u = w / 2,
       v = h / 2;
-    const edge = [
-      [-u + 4, -v],
-      [0, -v + 0.6],
-      [u - 3, -v],
-      [u, -v + 4],
-      [u - 0.6, 0],
-      [u, v - 5],
-      [u - 4, v],
-      [-u + 5, v - 0.6],
-      [-u, v - 3],
-      [-u + 0.4, -v + 3],
-    ];
+    const edge = cardOutline(w, h, notchY);
     g.save();
     g.translate(a, b);
     g.rotate(angle);
@@ -279,21 +819,32 @@ export function cards(
     rect(-u + 4, -v + 4, w - 8, h - 8, col);
     rect(-u + 6, -v + 6, w - 12, h - 12, paper);
     rect(-u + 7, -v + 7, w - 14, h - 14, col);
+    // Subtle gold hairline crease border
+    g.save();
+    g.strokeStyle = "#f7e2b544";
+    g.lineWidth = 0.9;
+    g.setLineDash([3, 3]);
+    g.strokeRect(-u + 9.5, -v + 9.5, w - 19, h - 19);
+    g.restore();
     for (const s of [-1, 1])
       for (const t of [-1, 1]) {
-        const p = s * (u - 10),
-          q = t * (v - 10);
-        path(
-          [
-            [p - 3, q],
-            [p, q - 3],
-            [p + 3, q],
-            [p, q + 3],
-          ],
-          paper,
-        );
+        const p = s * (u - 11.5),
+          q = t * (v - 11.5);
+        star(g, p, q, 3.2, "#f7e2b5dd");
       }
     draw();
+    if (notchY !== undefined) {
+      // Tear perforation line between ticket illustration and value stub
+      g.save();
+      g.strokeStyle = "#f7e2b566";
+      g.lineWidth = 1;
+      g.setLineDash([3, 3]);
+      g.beginPath();
+      g.moveTo(-u + 7, notchY);
+      g.lineTo(u - 7, notchY);
+      g.stroke();
+      g.restore();
+    }
     if (fibre) {
       g.globalAlpha = 0.19;
       g.globalCompositeOperation = "multiply";
@@ -301,19 +852,21 @@ export function cards(
       g.globalCompositeOperation = "source-over";
       g.globalAlpha = 1;
     }
+    // Curled paper corner
+    const curl = notchY !== undefined ? 10 : 12;
     path(
       [
-        [u - 13, v],
-        [u, v - 13],
+        [u - curl, v],
+        [u, v - curl],
         [u, v],
       ],
       "#d6b582",
     );
     path(
       [
-        [u - 13, v],
-        [u - 3, v - 12],
-        [u - 2, v - 3],
+        [u - curl, v],
+        [u - curl * 0.24, v - curl * 0.92],
+        [u - curl * 0.16, v - curl * 0.24],
       ],
       "#fff1cd",
     );
@@ -327,66 +880,7 @@ export function cards(
         click,
       );
   }
-  function camel(col: string, cy: number, k = 1) {
-    g.save();
-    g.translate(0, cy);
-    g.scale(k, k);
-    dot(2, -4, 21, "#dfa64f");
-    path(
-      [
-        [-43, 15],
-        [-20, 5],
-        [9, 14],
-        [27, 6],
-        [43, 15],
-      ],
-      "#c18546",
-    );
-    path(
-      [
-        [-32, 8],
-        [-24, -6],
-        [-16, -7],
-        [-8, -19],
-        [5, -7],
-        [10, -5],
-        [17, -23],
-        [15, -30],
-        [23, -24],
-        [33, -22],
-        [31, -16],
-        [23, -15],
-        [18, 4],
-        [22, 16],
-        [15, 16],
-        [8, 5],
-        [-12, 5],
-        [-19, 16],
-        [-25, 16],
-        [-23, 0],
-      ],
-      col,
-    );
-    path(
-      [
-        [-24, -6],
-        [-8, -19],
-        [3, -6],
-        [-7, 2],
-      ],
-      "#ffffff3d",
-    );
-    path(
-      [
-        [-16, -5],
-        [5, -5],
-        [-6, 4],
-      ],
-      paper,
-    );
-    dot(23, -21, 1.25, paper);
-    g.restore();
-  }
+
   function ticket(
     c: Color,
     j: number,
@@ -395,24 +889,50 @@ export function cards(
     angle: number,
     click?: () => void,
   ) {
+    const pal = theme[c];
+    const value = [5, 3, 2, 2][j];
+    const notchY = 18;
     sheet(
       a,
       b,
-      104,
-      153,
+      106,
+      158,
       angle,
-      inks[c],
+      pal.main,
       () => {
-        text(names[c] + "骆驼", 0, -55, 16);
-        rect(-44, -40, 88, 80, paper);
-        camel(inks[c], -11, 0.86);
-        text("+" + [5, 3, 2, 2][j], 0, 23, 29, inks[c]);
-        text("第二 +1", 0, 51, 12);
-        text("其余 −1", 0, 64, 11);
+        // Title header flanked by tiny gilt diamonds
+        text(names[c] + "骆驼", 0, -58, 15, cream);
+        for (const s of [-1, 1]) {
+          path(
+            [
+              [s * 30, -58],
+              [s * 33, -61],
+              [s * 36, -58],
+              [s * 33, -55],
+            ],
+            honey,
+          );
+        }
+
+        // Layered Arabian pointed arch papercut window + origami camel
+        drawArchScene(g, pal, 82, 61, -46, 18, -8, 0.86, "sun");
+
+        // Embossed ticket reward badge below perforation
+        drawEmbossedValue(g, value, pal.main, pal.deep, 35.5);
+
+        // Deep pressed payout rule footer bar (clear of curled corner)
+        g.save();
+        g.fillStyle = pal.deep;
+        rrect(-41, 53.5, 82, 14.5, 4);
+        g.fill();
+        g.restore();
+        text("第二 +1 · 其余 −1", 0, 60.8, 9.5, cream);
       },
       click,
+      notchY,
     );
   }
+
   rect(0, 0, W, H, "#26150ee0");
   if (r.menu === "ticket" || r.pickup) {
     text("赛 段 预 测", x, y - 168, 25);
@@ -459,15 +979,6 @@ export function cards(
     } else pill("返回", x - 54, y + 147, 108, () => (r.menu = "main"));
     return;
   }
-  const rrect = (a: number, b: number, w: number, h: number, rad: number) => {
-    g.beginPath();
-    g.moveTo(a + rad, b);
-    g.arcTo(a + w, b, a + w, b + h, rad);
-    g.arcTo(a + w, b + h, a, b + h, rad);
-    g.arcTo(a, b + h, a, b, rad);
-    g.arcTo(a, b, a + w, b, rad);
-    g.closePath();
-  };
   if (r.menu === "side") {
     // 顶部标题：格号徽章 + 主标题
     g.save();
@@ -481,18 +992,8 @@ export function cards(
     text("第 " + r.space + " 格", x - 96, y - 168, 15, honey);
     text("选择观众牌", x + 22, y - 168, 22, paper);
 
-    const archWindow = (w: number, h: number, topY: number) => {
-      const hw = w / 2,
-        botY = topY + h,
-        shoulderY = topY + 34;
-      g.beginPath();
-      g.moveTo(-hw, botY);
-      g.lineTo(-hw, shoulderY);
-      g.quadraticCurveTo(-hw, topY + 6, 0, topY);
-      g.quadraticCurveTo(hw, topY + 6, hw, shoulderY);
-      g.lineTo(hw, botY);
-      g.closePath();
-    };
+    const archWindow = (w: number, h: number, topY: number) =>
+      archPath(g, w, h, topY, 34);
 
     for (const step of [1, -1] as const) {
       const isSpring = step === 1;
@@ -622,19 +1123,7 @@ export function cards(
               [-40, -34],
               [42, -30],
             ]) {
-              path(
-                [
-                  [sx, sy - 5],
-                  [sx + 2, sy - 2],
-                  [sx + 5, sy],
-                  [sx + 2, sy + 2],
-                  [sx, sy + 5],
-                  [sx - 2, sy + 2],
-                  [sx - 5, sy],
-                  [sx - 2, sy - 2],
-                ],
-                honey,
-              );
+              star(g, sx, sy, 5, honey);
             }
           } else {
             // 沙坑同心折纸漏斗
@@ -725,14 +1214,11 @@ export function cards(
           g.save();
           g.textAlign = "center";
           g.textBaseline = "middle";
-          const serif = "Georgia, 'Songti SC', 'Times New Roman', serif";
-          // 符号（+ / −）稍小上移
           g.font = "900 22px " + serif;
           g.fillStyle = "#e6cfa3";
           g.fillText(isSpring ? "+" : "−", -11, -10);
           g.fillStyle = accent;
           g.fillText(isSpring ? "+" : "−", -11, -12);
-          // 数字 1 大号加粗，带双层浮雕感
           g.font = "900 38px " + serif;
           g.fillStyle = "#e6cfa3";
           g.fillText("1", 7, -7);
@@ -743,7 +1229,13 @@ export function cards(
           g.restore();
 
           // 底部规则说明区
-          text(isSpring ? "沿行进方向多走一格" : "沿反方向退回一格", 0, 68, 14, "#fff4d9");
+          text(
+            isSpring ? "沿行进方向多走一格" : "沿反方向退回一格",
+            0,
+            68,
+            14,
+            "#fff4d9",
+          );
           // 叠放位置小标签
           g.save();
           g.fillStyle = deep;
@@ -774,20 +1266,39 @@ export function cards(
   }
   if (r.sealing) {
     const t = smooth(r.time / 0.64);
-    text("预测已密封", x, y + 120, 22);
-    sheet(x, y + 55 - 95 * t, 172, 108, 0.12 - 0.22 * t, "#79432b", () => {
-      path(
-        [
-          [-78, -45],
-          [0, 14],
-          [78, -45],
-        ],
-        "#aa6641",
-      );
-      dot(0, 4, 23, "#73281e");
-      dot(0, 1, 20, "#ad3f26");
-      text("◆", 0, 1, 20, honey);
-    });
+    const isWin = r.sealing === "winner";
+    text(isWin ? "冠军预测已密封" : "垫底预测已密封", x, y + 120, 22);
+    sheet(
+      x,
+      y + 55 - 95 * t,
+      180,
+      112,
+      0.12 - 0.22 * t,
+      isWin ? "#8e4d26" : "#5c3f55",
+      () => {
+        // Folded envelope flap with crisp paper seam
+        path(
+          [
+            [-82, -48],
+            [0, 14],
+            [82, -48],
+          ],
+          isWin ? "#b56e3f" : "#7a5772",
+        );
+        g.strokeStyle = "#f7e2b588";
+        g.lineWidth = 1.2;
+        g.beginPath();
+        g.moveTo(-82, -48);
+        g.lineTo(0, 14);
+        g.lineTo(82, -48);
+        g.stroke();
+        // Wax seal
+        dot(0, 6, 24, "#591d14");
+        dot(0, 3, 21, "#b83f26");
+        dot(0, 3, 16.5, "#9c2f1b");
+        text(isWin ? "♛" : "◆", 0, 3, 18, honey);
+      },
+    );
     return;
   }
   text("最终预测  ·  " + r.displayName(r.state.turn), x, y - 190, 22);
@@ -795,7 +1306,8 @@ export function cards(
     const count = r.state.bets.filter((b) => b.type === side).length;
     const a = x + (i - 0.5) * 253,
       active = r.menu === side;
-    const col = i ? "#604256" : "#915028";
+    const col = i ? "#5e3f56" : "#914f27";
+    const flapCol = i ? "#77526d" : "#b1683a";
     for (const k of [2, 1]) {
       sheet(
         a + (i ? 1 : -1) * k * 4,
@@ -812,23 +1324,53 @@ export function cards(
       sheet(
         a + p.dx,
         y - 107 + p.dy * 0.55,
-        191,
-        94,
+        193,
+        96,
         p.angle * 0.76,
         col,
         () => {
           if (j) return;
-          dot(-59, 0, 21, "#522319");
-          dot(-59, -2, 19, active ? "#bf4525" : "#734133");
-          text(active ? "✓" : "◆", -59, -2, 19, "#ffdf9e");
+          // Folded envelope V-flap crease across top
+          path(
+            [
+              [-88, -40],
+              [0, 6],
+              [88, -40],
+            ],
+            flapCol,
+          );
+          g.strokeStyle = active ? "#ffdf96aa" : "#f7e2b544";
+          g.lineWidth = 1.1;
+          g.beginPath();
+          g.moveTo(-88, -40);
+          g.lineTo(0, 6);
+          g.lineTo(88, -40);
+          g.stroke();
+          // Wax seal emblem on left
+          dot(-58, 2, 22, "#4a1e15");
+          dot(-58, -1, 19.5, active ? "#c44525" : "#6f4033");
+          g.save();
+          g.strokeStyle = active ? "#ffe39d" : "#d6b58288";
+          g.lineWidth = 1.1;
+          g.beginPath();
+          g.arc(-58, -1, 15.2, 0, Math.PI * 2);
+          g.stroke();
+          g.restore();
+          text(active ? "✓" : i ? "◆" : "♛", -58, -1, 17, "#ffdf9e");
           text(
             (i ? "垫底" : "冠军") + "牌堆",
-            19,
-            -14,
+            22,
+            -13,
             18,
-            active ? "#ffe28a" : paper,
+            active ? "#ffe28a" : cream,
           );
-          text("已密封 " + count + " 张", 19, 13, 14);
+          // Count pill
+          g.save();
+          g.fillStyle = "#2b160d66";
+          rrect(-22, 4, 88, 20, 10);
+          g.fill();
+          g.restore();
+          text("已密封 " + count + " 张", 22, 14, 12.5, active ? honey : paper);
         },
         j ? undefined : () => (r.menu = side),
       );
@@ -842,24 +1384,82 @@ export function cards(
     honey,
   );
   const available = legal(r.state);
+  const targetingWinner = r.menu === "winner";
   colors.forEach((c, i) => {
-    const a = x + (i - 2) * 118,
-      b = y + 60 + 5 * (i - 2) ** 2;
+    const a = x + (i - 2) * 120,
+      b = y + 61 + 5 * (i - 2) ** 2;
     const choice = available.find(
       (v) => v.type === r.menu && "color" in v && v.color === c,
     );
+    const pal = choice ? theme[c] : mutedTheme;
     sheet(
       a,
       b,
-      103,
-      136,
+      105,
+      142,
       (i - 2) * 0.087,
-      choice ? inks[c] : "#706556",
+      pal.main,
       () => {
-        text(names[c] + "骆驼", 0, -46, 15);
-        rect(-42, -31, 84, 63, paper);
-        camel(choice ? inks[c] : "#827969", 5, 0.91);
-        text(choice ? "密 封" : "已使用", 0, 49, 14);
+        // Secret dossier header
+        text(names[c] + "骆驼", 0, -51, 14.5, choice ? cream : "#dcd2bf");
+
+        // Arch cutout with multi-facet origami camel & winner/loser sky emblem
+        drawArchScene(
+          g,
+          pal,
+          80,
+          64,
+          -39,
+          19,
+          2,
+          0.88,
+          targetingWinner ? "crown" : "hourglass",
+        );
+
+        // Envelope V-flap decorative fold at bottom of card
+        path(
+          [
+            [-43, 30],
+            [0, 44],
+            [43, 30],
+            [43, 62],
+            [-43, 62],
+          ],
+          pal.deep,
+        );
+        g.strokeStyle = choice ? "#efb54d66" : "#d8ccb644";
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(-43, 30);
+        g.lineTo(0, 44);
+        g.lineTo(43, 30);
+        g.stroke();
+
+        // Wax seal action pill
+        if (choice) {
+          g.save();
+          g.shadowColor = "#1f0e0688";
+          g.shadowBlur = 4;
+          g.shadowOffsetY = 2;
+          rrect(-33, 35, 66, 23, 11.5);
+          g.fillStyle = targetingWinner ? "#b83f26" : "#5e3d62";
+          g.fill();
+          g.restore();
+          g.save();
+          g.strokeStyle = honey;
+          g.lineWidth = 1.1;
+          rrect(-33, 35, 66, 23, 11.5);
+          g.stroke();
+          g.restore();
+          circle(g, -21, 46.5, 4.5, honey);
+          circle(g, -21, 46.5, 2.2, cream);
+          text("密 封", 6, 46.5, 13, cream);
+        } else {
+          rrect(-33, 36, 66, 21, 10.5);
+          g.fillStyle = "#3f3830";
+          g.fill();
+          text("已使用", 0, 46.5, 12.5, "#c5baa7");
+        }
       },
       choice ? () => r.act(choice) : undefined,
     );
