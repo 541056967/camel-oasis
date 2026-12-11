@@ -1,3 +1,4 @@
+import { createWildlife } from "./wildlife";
 import { Entrance, pen, entranceDuration } from "./entrance";
 import { trapModels, trapPhase } from "./traps";
 import { walk } from "./walk";
@@ -462,8 +463,13 @@ export function world(surface: Surface, stock?: Stock) {
     };
   });
 
+  const wildlife = createWildlife(
+    scene,
+    materials.paper({ color: "#ffffff", variant: "traveller" }),
+  );
   const traps = trapModels(scene, materials.paper({color: "#ffffff", variant: "traveller"}), surface);
-  function update(d: Demo, aspect: number, follow: number, r?: Race) {
+  function update(d: Demo, aspect: number, follow: number, r?: Race, dt = 0) {
+    wildlife.update(dt);
     let pos = 0,
       zoom = 0;
     fence.visible=!!r;

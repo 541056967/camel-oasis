@@ -1,7 +1,8 @@
 import * as T from "three";
-type P = [number, number, number];
+export type Point3 = [number, number, number];
+type P = Point3;
 // Keep each facet independent so normals break sharply along the creases.
-class Paper {
+export class Paper {
   positions: number[] = [];
   colors: number[] = [];
   uv: number[] = [];

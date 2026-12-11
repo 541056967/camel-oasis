@@ -279,7 +279,7 @@ export function game(
       previous = "";
     }
     follow = T.MathUtils.damp(follow, lock ? 0 : 1, 6, dt);
-    const zoom = board.update(d, w / h, follow, race);
+    const zoom = board.update(d, w / h, follow, race, dt);
     if (low) {
       renderer.clear();
       renderer.render(board.scene, board.camera);
