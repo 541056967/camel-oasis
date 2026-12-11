@@ -31,6 +31,7 @@ export type Game = {
   leg: number;
   version: number;
   dice: Die[];
+  rolled: { die: Die; steps: number }[];
   tiles: Tile[];
   bets: { owner: number; type: Side; color: Color }[];
   finished: boolean;
@@ -66,6 +67,7 @@ export function createGame(n: number, r: Random = Math.random): Game {
     leg: 1,
     version: 0,
     dice: dice(),
+    rolled: [],
     tiles: [],
     bets: [],
     finished: false,
@@ -154,6 +156,7 @@ function move(s: Game, r: Random) {
   if (tile?.step === -1) target.unshift(...unit);
   else target.push(...unit);
   s.lastMove = { die, steps, face, from, landing, to, unit, tile };
+  (s.rolled ??= []).push({ die, steps });
   s.players[s.turn].rolls++;
   s.finished = to < 1 || to > 16;
 }
@@ -188,6 +191,7 @@ function settle(s: Game) {
   s.tiles = [];
   if (!s.finished) {
     s.dice = dice();
+    s.rolled = [];
     s.leg++;
     return;
   }

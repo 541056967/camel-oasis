@@ -3,6 +3,7 @@ import { footContact } from "./walk";
 import { springLift, trapPhase } from "./traps";
 import { inks } from "./table";
 import { table, Hit } from "./table";
+import { drawTicketThumb } from "./cards";
 import {
   Game,
   Action,
@@ -317,22 +318,20 @@ export function raceUI(
       const cards = a.tickets[i];
       if (!cards.length) center("—", 180, b, 15, "#a28a66");
       cards.forEach(({ color, value }, k) => {
-        const width = Math.min(37, 286 / cards.length),
-          x = 180 + (k - (cards.length - 1) / 2) * width;
-        g.save();
-        g.translate(mid + x, y + b);
-        g.rotate((((k + i) % 3) - 1) * 0.046);
-        const w = width - 3,
-          h = Math.min(30, spacing - 4);
-        rect(-w / 2 + 1, -h / 2 + 2, w, h, "#a57b51");
-        rect(-w / 2, -h / 2, w, h, "#fff7db");
-        rect(-w / 2 + 1.5, -h / 2 + 1.5, w - 3, h - 3, inks[color]);
-        if (width >= 29) label(names[color] + value, 0, 0, 13, "#fff6db", true);
-        else {
-          label(names[color], 0, -5, 10, cream, true);
-          label(String(value), 0, 5, 10, cream, true);
-        }
-        g.restore();
+        const h = Math.min(38, spacing - 2),
+          cardW = (h * 104) / 153,
+          stepX = Math.min(cardW + 6, 260 / Math.max(1, cards.length)),
+          x = 180 + (k - (cards.length - 1) / 2) * stepX;
+        drawTicketThumb(
+          g,
+          color,
+          value,
+          mid + x,
+          y + b,
+          h,
+          (((k + i) % 3) - 1) * 0.055,
+          label,
+        );
       });
     });
     if (s.finished) {
@@ -439,7 +438,48 @@ export function raceUI(
     );
     return;
   }
-  rect(L, 12, 303, 56, "#fff0cedd");
+  const rolled = s.rolled ?? [];
+  const dieColor = (c: keyof typeof names) =>
+    c === "grey" ? "#7a7672" : inks[c as keyof typeof inks] ?? "#7a7672";
+  const drawDie = (cx: number, cy: number, c: keyof typeof names, steps?: number) => {
+    const sz = 18,
+      half = sz / 2;
+    g.save();
+    g.fillStyle = dieColor(c);
+    g.strokeStyle = "#43261b44";
+    g.lineWidth = 1;
+    g.beginPath();
+    g.roundRect(cx - half, cy - half, sz, sz, 4);
+    g.fill();
+    g.stroke();
+    if (steps != null) {
+      g.fillStyle = "#fff6e0";
+      const pts: [number, number][] =
+        steps === 1
+          ? [[0, 0]]
+          : steps === 2
+            ? [
+                [-4, -4],
+                [4, 4],
+              ]
+            : [
+                [-4.2, -4.2],
+                [0, 0],
+                [4.2, 4.2],
+              ];
+      for (const [dx, dy] of pts) {
+        g.beginPath();
+        g.arc(cx + dx, cy + dy, 2, 0, Math.PI * 2);
+        g.fill();
+      }
+    } else {
+      g.strokeStyle = "#fff6e055";
+      g.lineWidth = 1;
+      g.strokeRect(cx - half + 2.5, cy - half + 2.5, sz - 5, sz - 5);
+    }
+    g.restore();
+  };
+  rect(L, 12, 303, rolled.length ? 82 : 58, "#fff0cedd");
   label(
     "第 " +
       s.leg +
@@ -452,13 +492,12 @@ export function raceUI(
     17,
     ink,
   );
-  label(
-    "剩余骰子   " + s.dice.map((c) => names[c]).join("  "),
-    L + 12,
-    53,
-    14,
-    ink,
-  );
+  label("剩余骰子", L + 12, 53, 14, ink);
+  s.dice.forEach((c, i) => drawDie(L + 88 + i * 24, 53, c));
+  if (rolled.length) {
+    label("已投骰子", L + 12, 77, 14, ink);
+    rolled.forEach((item, i) => drawDie(L + 88 + i * 24, 77, item.die, item.steps));
+  }
   rect(L, H - 72, R - L, 62, "#fff0ceee");
   label(r.message, L + 10, H - 51, 14, ink);
   label(

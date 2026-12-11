@@ -19,6 +19,122 @@ const names = {
 const paper = "#f7e2b5",
   ink = "#43261b",
   honey = "#efb54d";
+export function drawTicketThumb(
+  g: CanvasRenderingContext2D,
+  c: Color,
+  value: number,
+  a: number,
+  b: number,
+  h: number,
+  angle: number,
+  label: Label,
+) {
+  const s = h / 153,
+    u = 52,
+    v = 76.5,
+    col = inks[c];
+  const rect = (x: number, y: number, w: number, hh: number, fill: string) => {
+    g.fillStyle = fill;
+    g.fillRect(x, y, w, hh);
+  };
+  const path = (pts: number[][], fill: string) => {
+    g.beginPath();
+    pts.forEach(([px, py]) => g.lineTo(px, py));
+    g.closePath();
+    g.fillStyle = fill;
+    g.fill();
+  };
+  const dot = (x: number, y: number, r: number, fill: string) => {
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fillStyle = fill;
+    g.fill();
+  };
+  g.save();
+  g.translate(a, b);
+  g.rotate(angle);
+  g.scale(s, s);
+  // 投影与纸边
+  rect(-u + 4, -v + 5, 104, 153, "#a57b5188");
+  rect(-u, -v, 104, 153, paper);
+  rect(-u + 4, -v + 4, 96, 145, col);
+  rect(-u + 6.5, -v + 6.5, 91, 140, paper);
+  rect(-u + 8, -v + 8, 88, 137, col);
+  // 标题
+  label(names[c] + "骆驼", 0, -55, 16, paper, true);
+  // 中间画框 + 折纸骆驼
+  rect(-44, -40, 88, 80, paper);
+  g.save();
+  g.translate(0, -11);
+  g.scale(0.86, 0.86);
+  dot(2, -4, 21, "#dfa64f");
+  path(
+    [
+      [-43, 15],
+      [-20, 5],
+      [9, 14],
+      [27, 6],
+      [43, 15],
+    ],
+    "#c18546",
+  );
+  path(
+    [
+      [-32, 8],
+      [-24, -6],
+      [-16, -7],
+      [-8, -19],
+      [5, -7],
+      [10, -5],
+      [17, -23],
+      [15, -30],
+      [23, -24],
+      [33, -22],
+      [31, -16],
+      [23, -15],
+      [18, 4],
+      [22, 16],
+      [15, 16],
+      [8, 5],
+      [-12, 5],
+      [-19, 16],
+      [-25, 16],
+      [-23, 0],
+    ],
+    col,
+  );
+  path(
+    [
+      [-16, -5],
+      [5, -5],
+      [-6, 4],
+    ],
+    paper,
+  );
+  g.restore();
+  // 票面金额
+  label("+" + value, 0, 23, 30, col, true);
+  label("第二 +1", 0, 51, 12, paper, true);
+  label("其余 −1", 0, 64, 11, paper, true);
+  // 右下角折角
+  path(
+    [
+      [u - 13, v],
+      [u, v - 13],
+      [u, v],
+    ],
+    "#d6b582",
+  );
+  path(
+    [
+      [u - 13, v],
+      [u - 3, v - 12],
+      [u - 2, v - 3],
+    ],
+    "#fff1cd",
+  );
+  g.restore();
+}
 export function placement(i: number, j: number) {
   const a = i * 2.71 + j * 4.12;
   return {
