@@ -2,14 +2,7 @@ import { colors, Color, legal } from "./rules/index";
 import type { Race, Label, Button } from "./race";
 import type { Hit } from "./table";
 import { smooth } from "./demo";
-
-const inks = {
-  red: "#a63d27",
-  blue: "#235678",
-  green: "#24614e",
-  yellow: "#af691b",
-  purple: "#734370",
-};
+import { camelInks as inks, camelNames as names } from "./theme";
 
 const theme: Record<
   Color,
@@ -99,14 +92,6 @@ const mutedTheme = {
   duneFar: "#b9ae98",
   duneNear: "#9e927c",
   emblemSides: 4,
-};
-
-const names = {
-  red: "红",
-  blue: "蓝",
-  green: "绿",
-  yellow: "黄",
-  purple: "紫",
 };
 
 const paper = "#f7e2b5",

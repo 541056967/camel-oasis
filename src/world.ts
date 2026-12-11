@@ -3,6 +3,7 @@ import { Entrance, pen, entranceDuration } from "./entrance";
 import { trapModels, trapPhase } from "./traps";
 import { walk } from "./walk";
 import { Race, order } from "./race";
+import { camelMeshColors } from "./theme";
 import { addPrints } from "./print";
 import type { Stock } from "./paper";
 import { foldState, seatPitch } from "./saddle";
@@ -372,15 +373,7 @@ export function world(surface: Surface, stock?: Stock) {
   const key = new T.DirectionalLight(0xffedcd, 2.4);
   key.position.set(-4, 7, 5);
   podium.add(key, new T.HemisphereLight(0xfff7ed, 0xe7bc97, 1.8));
-  const tokens = [
-    "#197dc2",
-    "#d94236",
-    "#229457",
-    "#ed9616",
-    "#8751b0",
-    "#373341",
-    "#fff6da",
-  ].map((color, i) => {
+  const tokens = order.map((c) => camelMeshColors[c]).map((color, i) => {
     const group = new T.Group();
     scene.add(group);
     const body = camel(color, i);

@@ -1,4 +1,6 @@
 import type { Action, Game } from "./rules/index";
+import { camelNames } from "./theme";
+export { camelNames };
 
 export type Profile = { nickname: string; avatar: number };
 export type ProfileStore = {
@@ -10,16 +12,6 @@ export type HistoryEntry = {
   version: number;
   seat: number;
   text: string;
-};
-export const camelNames = {
-  red: "红",
-  blue: "蓝",
-  green: "绿",
-  purple: "紫",
-  yellow: "黄",
-  black: "黑",
-  white: "白",
-  grey: "灰",
 };
 export function nickname(value: unknown) {
   return typeof value === "string"

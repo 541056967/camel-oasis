@@ -4,7 +4,7 @@ import { Entrance, entranceDuration } from "./entrance";
 import type { Cue } from "./audio";
 import { footContact } from "./walk";
 import { springLift, trapPhase } from "./traps";
-import { inks } from "./table";
+import { camelInks as inks, camelNames as names } from "./theme";
 import { table, Hit } from "./table";
 import { drawTicketThumb } from "./cards";
 import {
@@ -15,7 +15,7 @@ import {
   Camel,
 } from "./rules/index";
 import { smooth } from "./demo";
-import { camelNames as names, avatar, publicEntry, type Profile, type HistoryEntry } from "./players";
+import { avatar, publicEntry, type Profile, type HistoryEntry } from "./players";
 export { names };
 export const order: Camel[] = [
   "blue",
@@ -85,6 +85,12 @@ export class Race {
     return this.pickup || this.sealing || this.placing
       ? this.time < 0.68
       : this.time < this.duration;
+  }
+  get hudAnimating() {
+    if (!this.moving || this.entrance) return false;
+    return Boolean(
+      (this.time < 0 && this.state.lastMove) || this.pickup || this.sealing,
+    );
   }
   act(action: Action) {
     if (this.moving || this.menu === "score") return;

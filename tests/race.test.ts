@@ -205,3 +205,30 @@ test("camels call and answer once during entrance, without catching up skipped c
   race.tick(6.4, cue => sounds.push(cue));
   assert.equal(sounds.length, 2);
 });
+
+test("hudAnimating is only true during 2D HUD animations, not 3D walking or entrance", () => {
+  const race = new Race(3);
+  race.startEntrance();
+  assert.equal(race.moving, true);
+  assert.equal(race.hudAnimating, false);
+  race.tick(6.4);
+  assert.equal(race.moving, false);
+  assert.equal(race.hudAnimating, false);
+
+  race.act({ type: "roll" });
+  assert.equal(race.moving, true);
+  assert.equal(race.hudAnimating, true);
+  race.tick(1.65);
+  assert.equal(race.moving, true);
+  assert.equal(race.hudAnimating, false);
+  race.tick(6);
+  assert.equal(race.moving, false);
+  assert.equal(race.hudAnimating, false);
+
+  race.act({ type: "ticket", color: "red" });
+  assert.equal(race.moving, true);
+  assert.equal(race.hudAnimating, true);
+  race.tick(0.7);
+  assert.equal(race.moving, false);
+  assert.equal(race.hudAnimating, false);
+});

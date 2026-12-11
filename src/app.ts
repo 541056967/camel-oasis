@@ -100,8 +100,23 @@ export function game(
             : d.t < 5.1
               ? "蓝从中层带走红"
               : "绿留在原格，红仍在蓝上方";
-    const key = [title, race?.secondsLeft, d.running, lock, debug, low, debug ? stats : ""].join();
-    if (previous === key && !race?.moving) return;
+    const key = [
+      title,
+      race?.state.version,
+      race?.menu,
+      race?.moving,
+      race?.hudAnimating,
+      Boolean(race?.entrance),
+      race?.message,
+      race?.secondsLeft,
+      audio.musicEnabled,
+      d.running,
+      lock,
+      debug,
+      low,
+      debug ? stats : "",
+    ].join();
+    if (previous === key && !race?.hudAnimating) return;
     previous = key;
     actions = [];
     zones = [];
@@ -276,7 +291,6 @@ export function game(
     d.tick(dt, audio.play);
     if (race?.moving) {
       race.tick(dt, audio.play);
-      previous = "";
     }
     follow = T.MathUtils.damp(follow, lock ? 0 : 1, 6, dt);
     const zoom = board.update(d, w / h, follow, race, dt);

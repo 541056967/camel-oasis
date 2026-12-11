@@ -2,22 +2,8 @@ import { cards } from "./cards";
 import { smooth } from "./demo";
 import { colors, legal, Color } from "./rules/index";
 import type { Race, Label, Button } from "./race";
-export const inks = {
-  red: "#aa402c",
-  blue: "#266383",
-  green: "#256150",
-  yellow: "#b47117",
-  purple: "#764b80",
-  grey: "#65606a",
-};
-const titles = {
-  red: "红",
-  blue: "蓝",
-  green: "绿",
-  yellow: "黄",
-  purple: "紫",
-  grey: "灰",
-};
+import { camelInks as inks, camelNames as titles } from "./theme";
+export { inks };
 type Point = number[];
 export type Hit = (points: Point[], fn: () => void) => void;
 export function inside(poly: Point[], x: number, y: number) {

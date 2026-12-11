@@ -2,7 +2,7 @@ import { drawCamelThumb } from "./cards";
 import { avatar } from "./players";
 import { rank, type Game } from "./rules/index";
 import type { Race } from "./race";
-import { inks } from "./table";
+import { camelInks as inks } from "./theme";
 
 type Die = Game["dice"][number];
 
