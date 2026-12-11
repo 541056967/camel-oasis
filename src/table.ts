@@ -157,28 +157,163 @@ export function table(
     g.restore();
     if (t > 0.58) {
       const a = smooth((t - 0.58) / 0.57);
+      const lift = Math.sin(a * Math.PI);
+      const cx = x + 26 + a * 145,
+        cy = y + 26 - 82 * lift - a * 15,
+        scale = 0.45 + 0.55 * a;
+
+      // 随抛物线高度变化的地面投影
       g.save();
-      g.translate(
-        x + 26 + a * 145,
-        y + 26 - 82 * Math.sin(a * Math.PI) - a * 15,
-      );
-      g.rotate((a - 1) * 6.7);
-      const scale = 0.43 + 0.57 * a;
+      g.translate(cx, y + 52 - a * 6);
+      g.scale(1 - 0.25 * lift, 0.36 * (1 - 0.25 * lift));
+      circle(0, 0, 32 * scale, `rgba(26, 13, 6, ${(0.42 - 0.22 * lift).toFixed(2)})`);
+      g.restore();
+
+      // 3D 折纸立方体骰子（真实三轴翻滚 -> 落地定格为清晰三面立体视角）
+      const rx = -0.46 + (1 - a) * (Math.PI * 2.4),
+        ry = 0.56 + (1 - a) * (Math.PI * 3.1),
+        rz = (1 - a) * 1.4;
+      const cX = Math.cos(rx),
+        sX = Math.sin(rx),
+        cY = Math.cos(ry),
+        sY = Math.sin(ry),
+        cZ = Math.cos(rz),
+        sZ = Math.sin(rz);
+      const rot = (vx: number, vy: number, vz: number): [number, number, number] => {
+        const x1 = vx * cY + vz * sY,
+          z1 = -vx * sY + vz * cY;
+        const y2 = vy * cX - z1 * sX,
+          z2 = vy * sX + z1 * cX;
+        return [x1 * cZ - y2 * sZ, x1 * sZ + y2 * cZ, z2];
+      };
+      const project = (vx: number, vy: number, vz: number): [number, number] => {
+        const [px, py, pz] = rot(vx, vy, vz);
+        const persp = 320 / (320 - pz);
+        return [px * persp, py * persp];
+      };
+
+      const S = 26;
+      // 6 个面定义：[法线, u轴, v轴, 点数]；正面(z=+1)在落地时朝向观众展示真实点数
+      const otherA = ((m.steps % 3) + 1) as 1 | 2 | 3,
+        otherB = (((m.steps + 1) % 3) + 1) as 1 | 2 | 3;
+      const faces: {
+        n: [number, number, number];
+        u: [number, number, number];
+        v: [number, number, number];
+        pips: number;
+      }[] = [
+        { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0], pips: m.steps },
+        { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0], pips: otherA },
+        { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0], pips: otherB },
+        { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], pips: otherA },
+        { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1], pips: otherB },
+        { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1], pips: m.steps },
+      ];
+
+      // 按旋转后法线 z 过滤背面，并按深度排序
+      const visible = faces
+        .map((f) => {
+          const rn = rot(f.n[0], f.n[1], f.n[2]);
+          const center = rot(f.n[0] * S, f.n[1] * S, f.n[2] * S);
+          return { ...f, rn, depth: center[2] };
+        })
+        .filter((f) => f.rn[2] > 0.02)
+        .sort((p, q) => p.depth - q.depth);
+
+      const baseHex = inks[m.die];
+      const shade = (hex: string, k: number) => {
+        const n = parseInt(hex.slice(1), 16);
+        const r0 = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * k)));
+        const g0 = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * k)));
+        const b0 = Math.min(255, Math.max(0, Math.round((n & 255) * k)));
+        return `rgb(${r0},${g0},${b0})`;
+      };
+      const pipCol = m.face === "black" ? "#17100e" : "#fff6db";
+
+      g.save();
+      g.translate(cx, cy);
       g.scale(scale, scale);
-      shape(
-        [
-          [-39, 31],
-          [39, 31],
-          [39, 42],
-          [-39, 42],
-        ],
-        "#5f3425",
-      );
-      card(-39, -39, 78, 78, inks[m.die]);
-      const pip = m.face === "black" ? "#17100e" : "#fff6db";
-      for (let j = 0; j < m.steps; j++) {
-        const d = (j - (m.steps - 1) / 2) * (m.steps === 2 ? 26 : 17);
-        circle(d, -d, 7, pip);
+
+      for (const f of visible) {
+        const corner = (su: number, sv: number) =>
+          project(
+            (f.n[0] + su * f.u[0] + sv * f.v[0]) * S,
+            (f.n[1] + su * f.u[1] + sv * f.v[1]) * S,
+            (f.n[2] + su * f.u[2] + sv * f.v[2]) * S,
+          );
+        const pts = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+        // 光源在左上方，产生明显折纸三面明暗层次
+        const light = Math.max(
+          0,
+          f.rn[0] * -0.45 + f.rn[1] * -0.65 + f.rn[2] * 0.62,
+        );
+        const faceColor = shade(baseHex, 0.62 + 0.56 * light);
+
+        // 外层卡纸折边 + 纸面底色
+        shape(pts, faceColor, cream);
+
+        // 折纸对角压痕（半透明高光三角，强化纸面折感）
+        g.save();
+        g.beginPath();
+        g.moveTo(pts[0][0], pts[0][1]);
+        g.lineTo(pts[1][0], pts[1][1]);
+        g.lineTo(pts[3][0], pts[3][1]);
+        g.closePath();
+        g.fillStyle = "rgba(255, 244, 214, 0.08)";
+        g.fill();
+
+        // 内侧压痕虚线框
+        const inset = [
+          corner(-0.82, -0.82),
+          corner(0.82, -0.82),
+          corner(0.82, 0.82),
+          corner(-0.82, 0.82),
+        ];
+        g.beginPath();
+        inset.forEach(([px, py], idx) =>
+          idx ? g.lineTo(px, py) : g.moveTo(px, py),
+        );
+        g.closePath();
+        g.strokeStyle = "rgba(255, 240, 206, 0.36)";
+        g.lineWidth = 1;
+        g.setLineDash([3, 3]);
+        g.stroke();
+        g.restore();
+
+        // 透视投影点数（随面倾斜自然变形为椭圆）
+        const pipOffsets: [number, number][] =
+          f.pips === 1
+            ? [[0, 0]]
+            : f.pips === 2
+              ? [
+                  [-0.42, 0.42],
+                  [0.42, -0.42],
+                ]
+              : [
+                  [-0.46, 0.46],
+                  [0, 0],
+                  [0.46, -0.46],
+                ];
+        for (const [ou, ov] of pipOffsets) {
+          const [pcx, pcy] = corner(ou, ov);
+          const [pux, puy] = corner(ou + 0.19, ov);
+          const [pvx, pvy] = corner(ou, ov + 0.19);
+          // 用 2D 仿射变换将单位圆映射到当前 3D 面，形成真实透视圆点
+          g.save();
+          g.transform(
+            pux - pcx,
+            puy - pcy,
+            pvx - pcx,
+            pvy - pcy,
+            pcx,
+            pcy,
+          );
+          g.beginPath();
+          g.arc(0, 0, 1, 0, Math.PI * 2);
+          g.fillStyle = pipCol;
+          g.fill();
+          g.restore();
+        }
       }
       g.restore();
     }
