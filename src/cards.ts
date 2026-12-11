@@ -278,45 +278,310 @@ export function cards(
     return;
   }
   if (r.menu === "side") {
-    text("第 " + r.space + " 格   ·   选择观众牌", x, y - 166, 23);
+    // 顶部标题：格号徽章 + 主标题
+    g.save();
+    g.fillStyle = "rgba(42, 24, 14, 0.72)";
+    g.strokeStyle = "#efb54d88";
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.roundRect(x - 134, y - 183, 76, 30, 15);
+    g.fill();
+    g.stroke();
+    g.restore();
+    text("第 " + r.space + " 格", x - 96, y - 168, 15, honey);
+    text("选择观众牌", x + 22, y - 168, 22, paper);
+
+    const archWindow = (w: number, h: number, topY: number) => {
+      const hw = w / 2,
+        botY = topY + h,
+        shoulderY = topY + 34;
+      g.beginPath();
+      g.moveTo(-hw, botY);
+      g.lineTo(-hw, shoulderY);
+      g.quadraticCurveTo(-hw, topY + 6, 0, topY);
+      g.quadraticCurveTo(hw, topY + 6, hw, shoulderY);
+      g.lineTo(hw, botY);
+      g.closePath();
+    };
+
     for (const step of [1, -1] as const) {
-      const col = step === 1 ? inks.green : inks.red;
+      const isSpring = step === 1;
+      const col = isSpring ? inks.green : inks.red;
+      const deep = isSpring ? "#184235" : "#782818";
+      const accent = isSpring ? "#49a078" : "#d96b43";
       sheet(
-        x - 114 * step,
-        y - 13,
-        175,
-        214,
-        -step * 0.077,
+        x - 122 * step,
+        y - 12,
+        196,
+        234,
+        -step * 0.06,
         col,
         () => {
-          text(step === 1 ? "折纸弹板" : "折纸沙坑", 0, -80, 20);
-          rect(-75, -60, 150, 108, paper);
+          // 压痕虚线内框
+          g.save();
+          g.strokeStyle = "#f7e2b544";
+          g.lineWidth = 1;
+          g.setLineDash([4, 4]);
+          g.strokeRect(-86, -104, 172, 208);
+          g.restore();
+
+          // 卡片标题 + 两侧小菱形
+          text(isSpring ? "折纸弹板" : "折纸沙坑", 0, -88, 19, "#fff4d9");
           for (const s of [-1, 1]) {
-            g.save();
-            g.translate(s * 51, -10);
-            g.rotate(s * 0.25);
-            rect(-1, -35, 3, 73, ink);
             path(
               [
-                [0, -35],
-                [-s * 26, -24],
-                [0, -13],
+                [s * 52, -88],
+                [s * 56, -92],
+                [s * 60, -88],
+                [s * 56, -84],
+              ],
+              honey,
+            );
+          }
+
+          // 阿拉伯尖拱镂空窗 + 纸艺微缩景
+          g.save();
+          archWindow(156, 118, -70);
+          g.fillStyle = isSpring ? "#f8ebd0" : "#f4dfc2";
+          g.fill();
+          g.clip();
+
+          // 天空渐变（兼容无 createLinearGradient 的测试 stub）
+          const sky = g.createLinearGradient?.(0, -70, 0, 48);
+          if (sky) {
+            if (isSpring) {
+              sky.addColorStop(0, "#d7efe2");
+              sky.addColorStop(0.65, "#f7ebd0");
+              sky.addColorStop(1, "#edd09c");
+            } else {
+              sky.addColorStop(0, "#f2c6a8");
+              sky.addColorStop(0.6, "#f4dec1");
+              sky.addColorStop(1, "#d9a273");
+            }
+            g.fillStyle = sky;
+            g.fillRect(-80, -72, 160, 124);
+          } else {
+            rect(-80, -72, 160, 124, isSpring ? "#f0ecd6" : "#f2d6b8");
+          }
+
+          if (isSpring) {
+            // 远景折纸沙丘
+            path(
+              [
+                [-82, 50],
+                [-34, 12],
+                [18, 34],
+                [64, 8],
+                [82, 50],
+              ],
+              "#dfc08a",
+            );
+            path(
+              [
+                [-82, 50],
+                [-14, 24],
+                [42, 36],
+                [82, 20],
+                [82, 50],
+              ],
+              "#cda466",
+            );
+            // 两侧剪纸棕榈叶
+            for (const s of [-1, 1]) {
+              path(
+                [
+                  [s * 78, 48],
+                  [s * 58, 14],
+                  [s * 42, 18],
+                  [s * 62, 48],
+                ],
+                "#2f7d63",
+              );
+              path(
+                [
+                  [s * 78, 30],
+                  [s * 52, -2],
+                  [s * 46, 8],
+                  [s * 70, 36],
+                ],
+                "#419979",
+              );
+            }
+            // 折扇弹力波纹
+            g.strokeStyle = "#24614e55";
+            g.lineWidth = 2;
+            for (const rad of [42, 52]) {
+              g.beginPath();
+              g.arc(0, 6, rad, Math.PI * 1.18, Math.PI * 1.82);
+              g.stroke();
+            }
+            // 上冲折纸小箭头
+            path(
+              [
+                [0, -56],
+                [-11, -43],
+                [-4, -43],
+                [0, -48],
+                [4, -43],
+                [11, -43],
               ],
               col,
             );
-            g.restore();
+            // 金色星点
+            for (const [sx, sy] of [
+              [-40, -34],
+              [42, -30],
+            ]) {
+              path(
+                [
+                  [sx, sy - 5],
+                  [sx + 2, sy - 2],
+                  [sx + 5, sy],
+                  [sx + 2, sy + 2],
+                  [sx, sy + 5],
+                  [sx - 2, sy + 2],
+                  [sx - 5, sy],
+                  [sx - 2, sy - 2],
+                ],
+                honey,
+              );
+            }
+          } else {
+            // 沙坑同心折纸漏斗
+            path(
+              [
+                [-82, 50],
+                [-46, 14],
+                [0, 34],
+                [48, 12],
+                [82, 50],
+              ],
+              "#d99b6c",
+            );
+            for (const [rx, ry, c] of [
+              [60, 22, "#c67d52"],
+              [42, 14, "#a65836"],
+              [24, 8, "#782818"],
+            ] as const) {
+              g.beginPath();
+              g.ellipse(0, 32, rx, ry, 0, 0, Math.PI * 2);
+              g.fillStyle = c;
+              g.fill();
+            }
+            // 两侧警示折纸小旗
+            for (const s of [-1, 1]) {
+              g.save();
+              g.translate(s * 54, 16);
+              g.rotate(s * 0.22);
+              rect(-1, -30, 2.5, 44, ink);
+              path(
+                [
+                  [0, -30],
+                  [-s * 20, -22],
+                  [0, -14],
+                ],
+                col,
+              );
+              g.restore();
+            }
+            // 下陷折纸箭头
+            path(
+              [
+                [0, 44],
+                [-11, 31],
+                [-4, 31],
+                [0, 36],
+                [4, 31],
+                [11, 31],
+              ],
+              "#ffe8c2",
+            );
           }
-          dot(0, -8, 32, honey);
-          dot(0, -8, 28, "#ffeec9");
-          text(step === 1 ? "+1" : "−1", 0, -8, 34, col);
-          text(step === 1 ? "沿行进方向多走一格" : "退回一格", 0, 66, 15);
-          text(step === 1 ? "叠在最上方" : "放在最下方", 0, 86, 14, "#ffdc93");
+
+          // 镂空窗内阴影（立体剪纸纵深感）
+          g.strokeStyle = "#3a1e1044";
+          g.lineWidth = 6;
+          archWindow(156, 118, -70);
+          g.stroke();
+          g.restore();
+
+          // 拱窗金色细描边
+          g.save();
+          g.strokeStyle = honey;
+          g.lineWidth = 1.6;
+          archWindow(156, 118, -70);
+          g.stroke();
+          g.restore();
+
+          // 中央立体火漆/纸徽章（+1 / -1 复古衬线浮雕数字）
+          g.save();
+          g.shadowColor = "#2a140866";
+          g.shadowBlur = 6;
+          g.shadowOffsetY = 3;
+          dot(0, -10, 32, deep);
+          g.restore();
+          dot(0, -11, 30, honey);
+          dot(0, -11, 26, "#fff5db");
+          g.save();
+          g.strokeStyle = accent;
+          g.lineWidth = 1.2;
+          g.setLineDash([2.5, 2.5]);
+          g.beginPath();
+          g.arc(0, -11, 22.5, 0, Math.PI * 2);
+          g.stroke();
+          g.restore();
+
+          // 手工排版符号 + 大号衬线数字（带轻微浮雕投影与高光）
+          g.save();
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          const serif = "Georgia, 'Songti SC', 'Times New Roman', serif";
+          // 符号（+ / −）稍小上移
+          g.font = "900 22px " + serif;
+          g.fillStyle = "#e6cfa3";
+          g.fillText(isSpring ? "+" : "−", -11, -10);
+          g.fillStyle = accent;
+          g.fillText(isSpring ? "+" : "−", -11, -12);
+          // 数字 1 大号加粗，带双层浮雕感
+          g.font = "900 38px " + serif;
+          g.fillStyle = "#e6cfa3";
+          g.fillText("1", 7, -7);
+          g.fillStyle = deep;
+          g.fillText("1", 6, -9);
+          g.fillStyle = col;
+          g.fillText("1", 6, -10.5);
+          g.restore();
+
+          // 底部规则说明区
+          text(isSpring ? "沿行进方向多走一格" : "沿反方向退回一格", 0, 68, 14, "#fff4d9");
+          // 叠放位置小标签
+          g.save();
+          g.fillStyle = deep;
+          g.beginPath();
+          g.roundRect(-58, 81, 116, 22, 11);
+          g.fill();
+          g.restore();
+          text(isSpring ? "▲ 叠在最上方" : "▼ 放在最下方", 0, 92, 13, honey);
         },
         () => r.act({ type: "tile", step, space: r.space }),
       );
     }
-    text("触发时，牌主获得 1 金币", x, y + 121, 15, honey);
-    pill("重新选格", x - 70, y + 148, 140, () => (r.menu = "tile"));
+
+    // 底部金币提示丝带
+    g.save();
+    g.fillStyle = "rgba(42, 24, 14, 0.72)";
+    g.strokeStyle = "#efb54d66";
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.roundRect(x - 118, y + 114, 236, 28, 14);
+    g.fill();
+    g.stroke();
+    g.restore();
+    dot(x - 94, y + 128, 8, honey);
+    dot(x - 94, y + 128, 5, "#fff2c6");
+    text("触发时，牌主获得 1 金币", x + 8, y + 128, 14, honey);
+
+    pill("重新选格", x - 70, y + 154, 140, () => (r.menu = "tile"));
     return;
   }
   if (r.sealing) {
