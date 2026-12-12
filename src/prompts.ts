@@ -1,4 +1,4 @@
-const serif = "Georgia, 'Songti SC', 'Noto Serif CJK SC', serif";
+const uiFont = "sans-serif";
 const cream = "#f7e7bf";
 const parchment = "#fff3d4";
 const ink = "#43261b";
@@ -144,8 +144,8 @@ export function drawTitleBanner(
     fibre,
   } = opts;
 
-  const titleFont = "bold 20px " + serif;
-  const badgeFont = "bold 13px " + serif;
+  const titleFont = "bold 20px " + uiFont;
+  const badgeFont = "bold 13px " + uiFont;
   const titleW = measure(g, title, 20, titleFont);
   const badgeW = badge ? Math.max(54, measure(g, badge, 13, badgeFont) + 22) : 0;
   const emblemW = emblem ? 26 : 0;
@@ -311,7 +311,7 @@ export function drawHintRibbon(
     minWidth = 0,
   } = opts;
 
-  const font = "bold " + size + "px " + serif;
+  const font = "bold " + size + "px " + uiFont;
   const textW = measure(g, text, size, font);
   const iconW = icon ? 22 : 0;
   const contentW = iconW + textW;
@@ -355,7 +355,7 @@ export function drawHintRibbon(
       g.arc(ix, 0, 4.8, 0, Math.PI * 2);
       g.fillStyle = "#fff1c5";
       g.fill();
-      g.font = "bold 9px " + serif;
+      g.font = "bold 9px " + uiFont;
       g.fillStyle = "#7b4315";
       g.textAlign = "center";
       g.textBaseline = "middle";
@@ -390,7 +390,7 @@ export function drawHintRibbon(
       g.fillStyle = honey;
       g.fill();
     } else if (icon === "crown" || icon === "hourglass") {
-      g.font = "bold 13px " + serif;
+      g.font = "bold 13px " + uiFont;
       g.fillStyle = iconColor;
       g.textAlign = "center";
       g.textBaseline = "middle";
@@ -439,7 +439,7 @@ export function drawPaperTag(
     dotColor = honey,
     angle = 0,
   } = opts;
-  const font = "bold " + size + "px " + serif;
+  const font = "bold " + size + "px " + uiFont;
   const textW = measure(g, text, size, font);
   const dotsW = dots !== undefined ? maxDots * 7 + 6 : 0;
   const w = Math.max(76, textW + dotsW + 22);
