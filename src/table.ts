@@ -1,3 +1,4 @@
+import type { CardLayer } from "./card-layer";
 import { cards } from "./cards";
 import { smooth } from "./demo";
 import { colors, legal, Color } from "./rules/index";
@@ -25,6 +26,7 @@ export function table(
   hit: Hit,
   project: (i: number, side?: number) => Point,
   fibre?: CanvasImageSource,
+  layer?: CardLayer,
 ) {
   const x = W / 2,
     y = H / 2,
@@ -332,7 +334,7 @@ export function table(
     r.pickup ||
     r.sealing
   ) {
-    cards(r, g, W, H, label, pill, hit, fibre);
+    cards(r, g, W, H, label, pill, hit, fibre, layer);
     return true;
   }
   if (r.menu === "tile") {

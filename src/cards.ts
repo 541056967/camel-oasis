@@ -1,7 +1,8 @@
+import { CardLayer, cardProgress } from "./card-layer";
 import { colors, Color, legal } from "./rules/index";
 import type { Race, Label, Button } from "./race";
 import type { Hit } from "./table";
-import { smooth } from "./demo";
+
 import { camelInks as inks, camelNames as names } from "./theme";
 
 const theme: Record<
@@ -723,11 +724,19 @@ export function cards(
   pill: Button,
   hit: Hit,
   fibre?: CanvasImageSource,
+  layer?: CardLayer,
 ) {
   const x = W / 2,
     y = H / 2;
-  const text = (s: string, a: number, b: number, n = 15, c = paper) =>
-    label(s, a, b, n, c, true);
+  const main = g;
+  const text = (s: string, a: number, b: number, n = 15, c = paper) => {
+    if (g === main) return label(s, a, b, n, c, true);
+    g.font = "bold " + n + "px sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillStyle = c;
+    g.fillText(s, a, b);
+  };
   const rect = (a: number, b: number, w: number, h: number, c: string) => {
     g.fillStyle = c;
     g.fillRect(a, b, w, h);
@@ -785,77 +794,100 @@ export function cards(
     draw: () => void,
     click?: () => void,
     notchY?: number,
+    key?: string,
+    flight?: Parameters<CardLayer["fly"]>[3],
   ) {
     const u = w / 2,
       v = h / 2;
     const edge = cardOutline(w, h, notchY);
-    g.save();
-    g.translate(a, b);
-    g.rotate(angle);
-    g.shadowColor = "#231408aa";
-    g.shadowBlur = 9;
-    g.shadowOffsetX = 3;
-    g.shadowOffsetY = 6;
-    path(edge, "#a2764b");
-    g.shadowColor = "transparent";
-    g.translate(0, -2);
-    path(edge, paper);
-    g.clip();
-    rect(-u + 4, -v + 4, w - 8, h - 8, col);
-    rect(-u + 6, -v + 6, w - 12, h - 12, paper);
-    rect(-u + 7, -v + 7, w - 14, h - 14, col);
-    // Subtle gold hairline crease border
-    g.save();
-    g.strokeStyle = "#f7e2b544";
-    g.lineWidth = 0.9;
-    g.setLineDash([3, 3]);
-    g.strokeRect(-u + 9.5, -v + 9.5, w - 19, h - 19);
-    g.restore();
-    for (const s of [-1, 1])
-      for (const t of [-1, 1]) {
-        const p = s * (u - 11.5),
-          q = t * (v - 11.5);
-        star(g, p, q, 3.2, "#f7e2b5dd");
-      }
-    draw();
-    if (notchY !== undefined) {
-      // Tear perforation line between ticket illustration and value stub
+    const paint = () => {
       g.save();
-      g.strokeStyle = "#f7e2b566";
-      g.lineWidth = 1;
+
+      g.shadowColor = "#231408aa";
+      g.shadowBlur = 9;
+      g.shadowOffsetX = 3;
+      g.shadowOffsetY = 6;
+      path(edge, "#a2764b");
+      g.shadowColor = "transparent";
+      g.translate(0, -2);
+      path(edge, paper);
+      g.clip();
+      rect(-u + 4, -v + 4, w - 8, h - 8, col);
+      rect(-u + 6, -v + 6, w - 12, h - 12, paper);
+      rect(-u + 7, -v + 7, w - 14, h - 14, col);
+      // Subtle gold hairline crease border
+      g.save();
+      g.strokeStyle = "#f7e2b544";
+      g.lineWidth = 0.9;
       g.setLineDash([3, 3]);
-      g.beginPath();
-      g.moveTo(-u + 7, notchY);
-      g.lineTo(u - 7, notchY);
-      g.stroke();
+      g.strokeRect(-u + 9.5, -v + 9.5, w - 19, h - 19);
+      g.restore();
+      for (const s of [-1, 1])
+        for (const t of [-1, 1]) {
+          const p = s * (u - 11.5),
+            q = t * (v - 11.5);
+          star(g, p, q, 3.2, "#f7e2b5dd");
+        }
+      draw();
+      if (notchY !== undefined) {
+        // Tear perforation line between ticket illustration and value stub
+        g.save();
+        g.strokeStyle = "#f7e2b566";
+        g.lineWidth = 1;
+        g.setLineDash([3, 3]);
+        g.beginPath();
+        g.moveTo(-u + 7, notchY);
+        g.lineTo(u - 7, notchY);
+        g.stroke();
+        g.restore();
+      }
+      if (fibre) {
+        g.globalAlpha = 0.19;
+        g.globalCompositeOperation = "multiply";
+        g.drawImage(fibre, -u, -v, w, h);
+        g.globalCompositeOperation = "source-over";
+        g.globalAlpha = 1;
+      }
+      // Curled paper corner
+      const curl = notchY !== undefined ? 10 : 12;
+      path(
+        [
+          [u - curl, v],
+          [u, v - curl],
+          [u, v],
+        ],
+        "#d6b582",
+      );
+      path(
+        [
+          [u - curl, v],
+          [u - curl * 0.24, v - curl * 0.92],
+          [u - curl * 0.16, v - curl * 0.24],
+        ],
+        "#fff1cd",
+      );
+      g.restore();
+    };
+    const image =
+      layer && key
+        ? layer.face(key, w + 32, h + 32, (ctx) => {
+            g = ctx;
+            try {
+              paint();
+            } finally {
+              g = main;
+            }
+          })
+        : undefined;
+    if (image && flight) layer!.fly(image, W, H, flight);
+    else {
+      g.save();
+      g.translate(a, b);
+      g.rotate(angle);
+      if (image) g.drawImage(image, -u - 16, -v - 16, w + 32, h + 32);
+      else paint();
       g.restore();
     }
-    if (fibre) {
-      g.globalAlpha = 0.19;
-      g.globalCompositeOperation = "multiply";
-      g.drawImage(fibre, -u, -v, w, h);
-      g.globalCompositeOperation = "source-over";
-      g.globalAlpha = 1;
-    }
-    // Curled paper corner
-    const curl = notchY !== undefined ? 10 : 12;
-    path(
-      [
-        [u - curl, v],
-        [u, v - curl],
-        [u, v],
-      ],
-      "#d6b582",
-    );
-    path(
-      [
-        [u - curl, v],
-        [u - curl * 0.24, v - curl * 0.92],
-        [u - curl * 0.16, v - curl * 0.24],
-      ],
-      "#fff1cd",
-    );
-    g.restore();
     if (click)
       hit(
         edge.map(([p, q]) => [
@@ -873,6 +905,7 @@ export function cards(
     b: number,
     angle: number,
     click?: () => void,
+    flight?: Parameters<CardLayer["fly"]>[3],
   ) {
     const pal = theme[c];
     const value = [5, 3, 2, 2][j];
@@ -915,6 +948,8 @@ export function cards(
       },
       click,
       notchY,
+      "ticket-" + c + "-" + value,
+      flight,
     );
   }
 
@@ -951,14 +986,22 @@ export function cards(
           .flatMap((p) => p.tickets)
           .filter((t) => t.color === c).length,
         p = placement(i, j),
-        t = smooth(r.time / 0.66);
+        pose = (time: number) => {
+          const t = cardProgress(time);
+          return {
+            x: x + ((i - 2) * 135 + p.dx) * (1 - t),
+            y: y + p.dy * (1 - t) + 160 * t - 45 * Math.sin(t * Math.PI),
+            scale: 1 - 0.72 * t,
+            angle: p.angle * (1 - t) - 0.16 * Math.sin(t * Math.PI),
+          };
+        };
+      const frame = pose(r.time);
       g.save();
-      g.translate(
-        x + ((i - 2) * 135 + p.dx) * (1 - t),
-        y + p.dy * (1 - t) + 160 * t - 68 * Math.sin(t * Math.PI),
-      );
-      g.scale(1 - 0.72 * t, 1 - 0.72 * t);
-      ticket(c, j, 0, 0, p.angle * (1 - t) - 0.2 * Math.sin(t * Math.PI));
+      if (!layer) {
+        g.translate(frame.x, frame.y);
+        g.scale(frame.scale, frame.scale);
+      }
+      ticket(c, j, 0, 0, frame.angle, undefined, pose);
       g.restore();
       text(r.displayName(r.before.turn) + " 收票", x + 105, y + 163);
     } else pill("返回", x - 54, y + 147, 108, () => (r.menu = "main"));
@@ -1230,6 +1273,8 @@ export function cards(
           text(isSpring ? "▲ 叠在最上方" : "▼ 放在最下方", 0, 92, 13, honey);
         },
         () => r.act({ type: "tile", step, space: r.space }),
+        undefined,
+        "tile-" + step,
       );
     }
 
@@ -1250,7 +1295,7 @@ export function cards(
     return;
   }
   if (r.sealing) {
-    const t = smooth(r.time / 0.64);
+    const t = cardProgress(r.time);
     const isWin = r.sealing === "winner";
     text(isWin ? "冠军预测已密封" : "垫底预测已密封", x, y + 120, 22);
     sheet(
@@ -1282,6 +1327,18 @@ export function cards(
         dot(0, 3, 21, "#b83f26");
         dot(0, 3, 16.5, "#9c2f1b");
         text(isWin ? "♛" : "◆", 0, 3, 18, honey);
+      },
+      undefined,
+      undefined,
+      "seal-" + r.sealing,
+      (time) => {
+        const progress = cardProgress(time);
+        return {
+          x,
+          y: y + 55 - 95 * progress,
+          angle: 0.12 - 0.22 * progress,
+          scale: 1,
+        };
       },
     );
     return;
@@ -1447,6 +1504,8 @@ export function cards(
         }
       },
       choice ? () => r.act(choice) : undefined,
+      undefined,
+      "final-" + r.menu + "-" + c + "-" + !!choice,
     );
   });
   pill("返回", x - 50, y + 164, 100, () => (r.menu = "main"));

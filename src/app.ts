@@ -1,3 +1,4 @@
+import { CardLayer, showingCards } from "./card-layer";
 import type { ProfileStore } from "./players";
 import type { soundBank } from "./audio";
 import { online, Connect, RecoveryStore } from "./online";
@@ -29,6 +30,7 @@ export function game(
     antialias: true,
   });
   renderer.autoClear = false;
+  const glHasAlpha = !!gl.getContextAttributes()?.alpha;
   renderer.shadowMap.type = T.BasicShadowMap;
 
   const d = new Demo(),
@@ -45,6 +47,30 @@ export function game(
     );
   panel.position.z = -1;
   hud.add(panel);
+  const cards = new CardLayer(surface, hud);
+  const backdrop = new T.Mesh(
+    panel.geometry,
+    new T.ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      uniforms: { frameImage: { value: null } },
+      vertexShader:
+        "varying vec2 coords; void main(){coords=uv;gl_Position=vec4(position.xy,0.,1.);}",
+      fragmentShader:
+        "uniform sampler2D frameImage; varying vec2 coords; void main(){gl_FragColor=texture2D(frameImage,coords);}",
+    }),
+  );
+  backdrop.position.z = -1;
+  backdrop.visible = false;
+  backdrop.renderOrder = -1;
+  hud.add(backdrop);
+  let snapshot: T.FramebufferTexture | undefined;
+  function thaw() {
+    backdrop.visible = false;
+    backdrop.material.uniforms.frameImage.value = null;
+    snapshot?.dispose();
+    snapshot = undefined;
+  }
   let race: Race | undefined,
     seats = 4,
     lobby = true;
@@ -86,6 +112,7 @@ export function game(
     renderer.shadowMap.enabled = !low;
     renderer.setPixelRatio(Math.min(low ? 1 : 1.5, dpr, 1600 / w, 960 / h));
     renderer.setSize(w, h, false);
+    thaw();
     effects.resize(low);
     map.dispose();
     ui.width = Math.round(w * Math.min(2, dpr));
@@ -112,7 +139,7 @@ export function game(
       race?.hudAnimating,
       Boolean(race?.entrance),
       race?.message,
-      race?.secondsLeft,
+      showingCards(race) ? undefined : race?.secondsLeft,
       wallet?.seat,
       wallet?.coins,
       audio.musicEnabled,
@@ -122,7 +149,12 @@ export function game(
       low,
       debug ? stats : "",
     ].join();
-    if (previous === key && !race?.hudAnimating) return;
+    if (
+      previous === key &&
+      (!race?.hudAnimating || race.pickup || race.sealing)
+    )
+      return;
+    cards.reset();
     previous = key;
     actions = [];
     zones = [];
@@ -165,7 +197,13 @@ export function game(
     }
     if (lobby || !race || (race.menu === "main" && !race.moving)) {
       const x = lobby ? R - 90 : R - 456;
-      pill(audio.musicEnabled ? "音乐 开" : "音乐 关", x, 19, 86, audio.toggleMusic);
+      pill(
+        audio.musicEnabled ? "音乐 开" : "音乐 关",
+        x,
+        19,
+        86,
+        audio.toggleMusic,
+      );
     }
     if (lobby && net.active) {
       net.draw(g, W / 2, H / 2, label, pill);
@@ -173,7 +211,15 @@ export function game(
       return;
     }
     if (lobby) {
-      if(net.savedRoom)pill("继续 "+net.savedRoom,W/2+85,H/2+126,160,net.restore,true);
+      if (net.savedRoom)
+        pill(
+          "继续 " + net.savedRoom,
+          W / 2 + 85,
+          H / 2 + 126,
+          160,
+          net.restore,
+          true,
+        );
       pill("好友房", W / 2 - 75, H / 2 + 126, 150, net.show, true);
       g.fillStyle = "#38231fee";
       g.fillRect(W / 2 - 273, H / 2 - 112, 546, 224);
@@ -263,6 +309,7 @@ export function game(
         (points, fn) =>
           zones.push([points.map(([x, y]) => [x * scale, y * scale]), fn]),
         stock?.map.image as CanvasImageSource,
+        cards,
       );
       if (net.status) label(net.status, W / 2, 85, 18, "#962e21", true);
       map.needsUpdate = true;
@@ -293,19 +340,32 @@ export function game(
     const now = Date.now(),
       dt = last ? (now - last) / 1000 : 0;
     last = now;
-    if (previousEntrance && previousEntrance !== race?.entrance) audio.stopEntrance();
+    if (previousEntrance && previousEntrance !== race?.entrance)
+      audio.stopEntrance();
     previousEntrance = race?.entrance;
     d.tick(dt, audio.play);
     if (race?.moving) {
       race.tick(dt, audio.play);
     }
     follow = T.MathUtils.damp(follow, lock ? 0 : 1, 6, dt);
-    const zoom = board.update(d, w / h, follow, race, dt);
-    if (low) {
-      renderer.clear();
-      renderer.render(board.scene, board.camera);
-      calls = renderer.info.render.calls;
-    } else calls = effects.draw(dt, zoom);
+    const freeze = showingCards(race);
+    if (!freeze && snapshot) thaw();
+    if (!snapshot) {
+      const zoom = board.update(d, w / h, follow, race, dt);
+      if (low) {
+        renderer.clear();
+        renderer.render(board.scene, board.camera);
+        calls = renderer.info.render.calls;
+      } else calls = effects.draw(dt, zoom);
+      if (freeze) {
+        snapshot = new T.FramebufferTexture(canvas.width, canvas.height);
+        snapshot.format = glHasAlpha ? T.RGBAFormat : T.RGBFormat;
+        if (!glHasAlpha) snapshot.internalFormat = "RGB8";
+        renderer.copyFramebufferToTexture(snapshot);
+        backdrop.material.uniforms.frameImage.value = snapshot;
+        backdrop.visible = true;
+      }
+    }
     times.push(dt * 1000);
     elapsed += dt;
     if (elapsed >= 1) {
@@ -321,6 +381,7 @@ export function game(
       elapsed = 0;
     }
     draw();
+    cards.update(race?.time ?? 0);
     renderer.render(hud, eye);
     if (race?.menu === "score")
       board.drawPodium(renderer, race.state.settlement!.order, w, h);
@@ -332,6 +393,7 @@ export function game(
       if (lobby && !race) net.invite(code);
     },
     pause(value: boolean) {
+      if (value) thaw();
       d.paused = value;
       audio.pauseMusic(value);
       if (value) audio.stop();

@@ -1,3 +1,4 @@
+import { cardDuration } from "./card-layer";
 import { createWildlife } from "./wildlife";
 import { Entrance, pen, entranceDuration } from "./entrance";
 import { trapModels, trapPhase } from "./traps";
@@ -496,7 +497,7 @@ export function world(surface: Surface, stock?: Stock) {
     traps((animatingMove ? r?.before : r?.state)?.tiles ?? [],
       animatingMove ? move?.tile : undefined,
       animatingMove ? trapPhase(r!.progress, move!.steps) : 0,
-      r?.placing, (r?.time ?? 1) / .48);
+      r?.placing, (r?.time ?? 1) / cardDuration);
     if (r) {
       order.forEach((c, i) => {
         const [t, tier, sit, carry, hop] = r.pose(c);

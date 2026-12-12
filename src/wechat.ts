@@ -3,6 +3,7 @@ import "./wechat-polyfill";
 import { originals } from "./paper";
 import { game } from "./app";
 import { invitation, Launch } from "./invite";
+import { nickname, type Profile } from "./players";
 type SocketTask = {
   onOpen(f: () => void): void;
   onMessage(f: (e: { data: string }) => void): void;
@@ -50,6 +51,37 @@ declare const wx: {
   onHide(f: () => void): void;
   onShow(f: (options?: Launch) => void): void;
   onWindowResize(f: () => void): void;
+  getSetting?(o: {
+    success?: (res: { authSetting?: Record<string, boolean> }) => void;
+    fail?: () => void;
+  }): void;
+  getUserInfo?(o: {
+    success?: (res: { userInfo?: { nickName?: string } }) => void;
+    fail?: () => void;
+  }): void;
+  createUserInfoButton?(o: {
+    type: "text";
+    text: string;
+    lang?: "zh_CN";
+    withCredentials?: boolean;
+    style: {
+      left: number;
+      top: number;
+      width: number;
+      height: number;
+      lineHeight: number;
+      backgroundColor: string;
+      borderColor?: string;
+      borderWidth?: number;
+      color: string;
+      textAlign: "center";
+      fontSize: number;
+      borderRadius: number;
+    };
+  }): {
+    onTap(f: (res: { errMsg?: string; userInfo?: { nickName?: string } }) => void): void;
+    destroy(): void;
+  };
   showModal(options: {
     title: string;
     content: string;
@@ -177,16 +209,108 @@ async function start() {
           query: "room=" + code,
         });
       },
-      (current) => new Promise(resolve => wx.showModal({
-        title:"修改昵称", content:current, editable:true, placeholderText:"最多 6 个字",
-        showCancel:true, success:r=>resolve(r.confirm ? r.content : undefined), fail:()=>resolve(undefined),
-      })),
+      (current) =>
+        new Promise<string | undefined>((resolve) =>
+          wx.showModal({
+            title: "修改昵称",
+            content: current,
+            editable: true,
+            placeholderText: "最多 6 个字",
+            showCancel: true,
+            success: (r) => resolve(r.confirm ? r.content : undefined),
+            fail: () => resolve(undefined),
+          }),
+        ),
       {
-        read: () => JSON.parse(String(wx.getStorageSync("oasis-profile") || "") || "null") ?? undefined,
-        save: profile => wx.setStorageSync("oasis-profile", JSON.stringify(profile)),
+        read: () =>
+          (JSON.parse(
+            String(wx.getStorageSync("oasis-profile") || "") || "null",
+          ) as Profile | null) ?? undefined,
+        save: (profile) =>
+          wx.setStorageSync("oasis-profile", JSON.stringify(profile)),
       },
       {read:()=>String(wx.getStorageSync("oasis-room")||""),write:value=>wx.setStorageSync("oasis-room",value)},
     );
+    // 进入游戏时主动获取一次微信昵称（已授权静默同步；未授权则放全屏透明按钮，首次点击直接唤起微信官方授权弹窗）
+    try {
+      const saved = JSON.parse(
+        String(wx.getStorageSync("oasis-profile") || "") || "null",
+      ) as Profile | null;
+      const asked = wx.getStorageSync("oasis-wxname-asked") === "1";
+      const saveWxName = (raw?: string) => {
+        const wxName = nickname(raw);
+        if (wxName && wxName !== "微信用户") {
+          wx.setStorageSync(
+            "oasis-profile",
+            JSON.stringify({
+              nickname: wxName,
+              avatar: saved?.avatar ?? 0,
+            }),
+          );
+          return true;
+        }
+        return false;
+      };
+      if (!saved?.nickname) {
+        const mountTransparent = () => {
+          if (asked || !wx.createUserInfoButton) {
+            console.log("[wx-auth] skip mount", { asked, hasApi: !!wx.createUserInfoButton });
+            return;
+          }
+          const { windowWidth: w, windowHeight: h } = wx.getWindowInfo();
+          const btn = wx.createUserInfoButton({
+            type: "text",
+            text: "",
+            lang: "zh_CN",
+            withCredentials: false,
+            style: {
+              left: 0,
+              top: 0,
+              width: w,
+              height: h,
+              lineHeight: h,
+              backgroundColor: "",
+              borderColor: "",
+              borderWidth: 0,
+              color: "",
+              textAlign: "center",
+              fontSize: 1,
+              borderRadius: 0,
+            },
+          });
+          console.log("[wx-auth] mounted transparent button", { w, h });
+          btn.onTap((res) => {
+            console.log("[wx-auth] onTap", res);
+            wx.setStorageSync("oasis-wxname-asked", "1");
+            saveWxName(res.userInfo?.nickName);
+            btn.destroy();
+          });
+        };
+        if (wx.getSetting && wx.getUserInfo) {
+          wx.getSetting({
+            success: (res) => {
+              console.log("[wx-auth] getSetting", res.authSetting);
+              if (res.authSetting?.["scope.userInfo"]) {
+                wx.getUserInfo?.({
+                  success: (info) => {
+                    console.log("[wx-auth] getUserInfo", info.userInfo?.nickName);
+                    if (!saveWxName(info.userInfo?.nickName)) mountTransparent();
+                  },
+                  fail: mountTransparent,
+                });
+              } else {
+                mountTransparent();
+              }
+            },
+            fail: mountTransparent,
+          });
+        } else {
+          mountTransparent();
+        }
+      }
+    } catch (e) {
+      console.warn("[wx-auth] error", e);
+    }
     function resize() {
       const {
         windowWidth: w,

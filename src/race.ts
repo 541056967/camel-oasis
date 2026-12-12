@@ -1,3 +1,4 @@
+import { CardLayer, cardDuration } from "./card-layer";
 import { drawScoreSlip } from "./score-slip";
 import { drawCoinTray } from "./coin-tray";
 import { drawActionCards } from "./action-cards";
@@ -84,7 +85,7 @@ export class Race {
   get moving() {
     if (this.entrance) return true;
     return this.pickup || this.sealing || this.placing
-      ? this.time < 0.68
+      ? this.time < cardDuration
       : this.time < this.duration;
   }
   get hudAnimating() {
@@ -175,7 +176,7 @@ export class Race {
           if (next !== contact) sound(next % 2 ? "step-a" : "step-b");
         }
       }
-      if ((this.pickup || this.sealing || this.placing) && this.time >= 0.68) {
+      if ((this.pickup || this.sealing || this.placing) && this.time >= cardDuration) {
         this.placing = undefined;
         this.sealing = undefined;
         this.pickup = undefined;
@@ -260,13 +261,14 @@ export function raceUI(
   project: (i: number, side?: number) => number[],
   hit: Hit,
   fibre?: CanvasImageSource,
+  layer?: CardLayer,
 ) {
   if (r.entrance) {
     label("骆驼入场", L + 12, 36, 23, "#492b1e");
     pill("跳过入场", R - 118, 19, 118, () => { r.entrance = undefined; });
     return;
   }
-  if (table(r, g, W, H, label, pill, hit, project, fibre)) return;
+  if (table(r, g, W, H, label, pill, hit, project, fibre, layer)) return;
   const s = r.state,
     mid = W / 2,
     ink = "#492b1e",

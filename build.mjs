@@ -1,5 +1,6 @@
 import { build } from "esbuild";
 import {
+  existsSync,
   mkdirSync,
   copyFileSync,
   writeFileSync,
@@ -7,6 +8,13 @@ import {
   readdirSync,
   statSync,
 } from "node:fs";
+if (existsSync(".env.local")) {
+  for (const line of readFileSync(".env.local", "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m && process.env[m[1]] === undefined)
+      process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
+  }
+}
 const endpoint = process.env.WX_ROOM_URL || "ws://127.0.0.1:8078";
 const cloudEnv = process.env.WX_CLOUD_ENV || "";
 const cloudService = process.env.WX_CLOUD_SERVICE || "";
