@@ -42,12 +42,12 @@ try {
     });
     await p.goto("http://127.0.0.1:8077");
     await has(p, "好友房");
-    await click(p, 480, 431);
+    await click(p, 725, 450);
     await has(p, "创建房间");
     if (i) {
       for (const d of code) {
         const k = (Number(d) + 9) % 10;
-        await click(p, 300 + (k % 5) * 91.5, 213 + Math.floor(k / 5) * 58);
+        await click(p, 300 + (k % 5) * 91.5, 244 + Math.floor(k / 5) * 56);
       }
       await click(p, 660, 444);
     } else await click(p, 480, 444);
@@ -77,9 +77,9 @@ try {
   await has(d, "等待玩家 2");
   await d.reload();
   await has(d, "继续 "+code);
-  await click(d,660,431);
+  await click(d,110,45);
   await has(d,"等待玩家 2");
-  await click(d, 570, 46);
+  await click(d, 885, 42);
   await has(d,"玩家资产");
   await click(d, 218, 413);
   await has(d,"第 1 赛段 · 纸舟");

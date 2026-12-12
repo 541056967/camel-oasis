@@ -477,3 +477,175 @@ export function drawPaperTag(
   }
   g.restore();
 }
+
+export type CornerButtonIcon = "music-on" | "music-off" | "players";
+
+/**
+ * 右上角纸艺工具卡按钮：与右下角行动卡 / 左下角金币托盘保持同一折纸米纸材质语言。
+ */
+export function drawCornerButton(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  text: string,
+  icon: CornerButtonIcon,
+  opts: {
+    angle?: number;
+    muted?: boolean;
+    fibre?: CanvasImageSource;
+  } = {},
+) {
+  const { angle = 0, muted = false, fibre } = opts;
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+  const w = width / 2;
+  const h = height / 2;
+  const fold = 7.5;
+  const outline: [number, number][] = [
+    [-w, -h + 1.5],
+    [w - fold, -h],
+    [w, -h + fold],
+    [w - 1, h - 1],
+    [-w + 1.5, h],
+  ];
+
+  g.save();
+  g.translate(cx, cy);
+  if (angle) g.rotate(angle);
+
+  // 纸牌投影（与行动卡 / 金币托盘同款硬边纸影）
+  g.translate(1.2, 2.2);
+  poly(g, outline, "#765539");
+  g.translate(-1.2, -2.2);
+
+  // 米色手工卡纸本体（音乐关闭时略沉为暖褐米纸，开启/玩家为明亮羊皮纸）
+  poly(g, outline, muted ? "#e7d3aa" : "#f8e7bd");
+
+  if (fibre) {
+    g.save();
+    g.beginPath();
+    outline.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+    g.closePath();
+    g.clip();
+    g.globalAlpha = 0.14;
+    g.drawImage(fibre, -w, -h, width, height);
+    g.restore();
+  }
+
+  // 内侧细压痕框
+  g.strokeStyle = muted ? "#b08e6477" : "#caa77799";
+  g.lineWidth = 0.95;
+  g.strokeRect(-w + 3.5, -h + 3.5, width - 9, height - 7);
+
+  // 右上角纸折角
+  poly(
+    g,
+    [
+      [w - fold, -h],
+      [w, -h + fold],
+      [w - fold - 1, -h + fold + 1],
+    ],
+    muted ? "#b79367" : "#caa777",
+  );
+
+  // 左侧折纸徽标
+  const ix = -w + 17;
+  g.save();
+  g.translate(ix, 0);
+  if (icon === "players") {
+    // 两位剪纸小人徽标
+    const back = "#a76135";
+    const front = "#336556";
+    g.beginPath();
+    g.arc(3.8, -4.2, 3.2, 0, Math.PI * 2);
+    g.fillStyle = back;
+    g.fill();
+    poly(
+      g,
+      [
+        [0, 6.5],
+        [1.5, 0.5],
+        [6.5, 0.5],
+        [8.5, 6.5],
+      ],
+      back,
+    );
+    g.beginPath();
+    g.arc(-2.6, -3.5, 3.7, 0, Math.PI * 2);
+    g.fillStyle = front;
+    g.fill();
+    poly(
+      g,
+      [
+        [-8.2, 7.2],
+        [-6, 1.2],
+        [0.8, 1.2],
+        [3, 7.2],
+      ],
+      front,
+    );
+    // 轻折纸高光
+    poly(
+      g,
+      [
+        [-6, 1.2],
+        [-2.6, 1.2],
+        [-4.8, 7.2],
+        [-8.2, 7.2],
+      ],
+      "#ffffff28",
+    );
+  } else {
+    // 音符折纸徽标
+    const col = icon === "music-on" ? "#a7472b" : "#806652";
+    g.beginPath();
+    g.ellipse(-3.5, 4.5, 3.3, 2.5, -0.35, 0, Math.PI * 2);
+    g.fillStyle = col;
+    g.fill();
+    g.beginPath();
+    g.ellipse(4.5, 3.2, 3.2, 2.4, -0.35, 0, Math.PI * 2);
+    g.fill();
+    g.fillRect(-1.2, -5.8, 2, 10.2);
+    g.fillRect(6.6, -7.2, 2, 10.2);
+    poly(
+      g,
+      [
+        [-1.2, -6.2],
+        [8.6, -7.8],
+        [8.6, -4.6],
+        [-1.2, -3.1],
+      ],
+      col,
+    );
+    if (icon === "music-off") {
+      // 静音斜线
+      g.strokeStyle = "#a73a24";
+      g.lineWidth = 2.1;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(-7.5, -7);
+      g.lineTo(8.5, 7);
+      g.stroke();
+    } else {
+      // 音符高光点
+      diamond(g, -6.8, -4.2, 2, honey);
+    }
+  }
+  g.restore();
+
+  // 右侧粗体无衬线文字
+  g.font = "bold 14.5px " + uiFont;
+  g.fillStyle = muted ? "#765a44" : "#402b20";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, 10, 0.5);
+
+  g.restore();
+
+  // 返回旋转后的多边形点击热区
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return outline.map(([px, py]) => [cx + px * c - py * s, cy + px * s + py * c]);
+}

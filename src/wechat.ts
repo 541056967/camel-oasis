@@ -45,6 +45,14 @@ declare const wx: {
     pixelRatio: number;
     safeArea?: { left: number; right: number };
   };
+  getMenuButtonBoundingClientRect?(): {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+    width: number;
+    height: number;
+  };
   onTouchStart(
     f: (event: { touches: { clientX: number; clientY: number }[] }) => void,
   ): void;
@@ -318,12 +326,22 @@ async function start() {
         pixelRatio,
         safeArea: s,
       } = wx.getWindowInfo();
+      const safeRight = s ? Math.max(0, w - s.right) : 0;
+      let capsuleRight = 0;
+      try {
+        const rect = wx.getMenuButtonBoundingClientRect?.();
+        if (rect && rect.left > 0 && rect.left < w)
+          capsuleRight = Math.max(0, w - rect.left);
+      } catch {
+        // Fallback to safeArea when menu button rect is unavailable.
+      }
       app.resize(
         w,
         h,
         pixelRatio,
         s?.left ?? 0,
-        s ? Math.max(0, w - s.right) : 0,
+        safeRight,
+        Math.max(safeRight, capsuleRight),
       );
     }
     resize();

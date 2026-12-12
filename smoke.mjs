@@ -28,24 +28,13 @@ try {
       });
     }
     await shot(100, "start");
-    await page.mouse.click(width / 2 - 95, 350);
-    await shot(1430, "walk1");
-    await shot(135, "walk2");
-    await shot(585, "approach");
-    await shot(220, "landing");
-    await shot(630, "stack");
-    await shot(1140, "release");
-    await shot(1260, "split");
-    await shot(1500, "end");
-    for (const mode of ["low", "high"]) {
-      await page.mouse.click(width - 208, 46);
-      await shot(120, mode);
-    }
     async function tap(x, y, ms, name) {
       await page.mouse.click(x, y);
       await shot(ms, name);
     }
-    await tap(width - 330, 490, 100, "lobby");
+    await tap(width / 2, 450, 100, "matching");
+    await tap(width / 2 - 95, 345, 100, "lobby");
+    await tap(width / 2 - 245, 450, 100, "local");
     if (width === 1170) await tap(width / 2 + 220, 270, 100, "eight");
     await tap(width / 2 + 95, 350, 6500, "race");
     await tap(width - 343, 490, 100, "tickets");

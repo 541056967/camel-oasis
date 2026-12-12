@@ -1,5 +1,5 @@
 import { CardLayer, cardDuration } from "./card-layer";
-import { drawHintRibbon, drawTitleBanner } from "./prompts";
+import { drawCornerButton, drawHintRibbon, drawTitleBanner } from "./prompts";
 import { drawScoreSlip } from "./score-slip";
 import { drawCoinTray } from "./coin-tray";
 import { drawActionCards } from "./action-cards";
@@ -263,10 +263,11 @@ export function raceUI(
   hit: Hit,
   fibre?: CanvasImageSource,
   layer?: CardLayer,
+  TR = R,
 ) {
   if (r.entrance) {
     label("骆驼入场", L + 12, 36, 23, "#492b1e");
-    pill("跳过入场", R - 118, 19, 118, () => { r.entrance = undefined; });
+    pill("跳过入场", TR - 118, 19, 118, () => { r.entrance = undefined; });
     return;
   }
   if (table(r, g, W, H, label, pill, hit, project, fibre, layer)) return;
@@ -568,7 +569,13 @@ export function raceUI(
   label(r.message, L + 4, H - 78, 14, ink);
   g.restore();
   if (r.moving) return;
-  pill("玩家", R - 360, 19, 72, go("players"));
+  hit(
+    drawCornerButton(g, TR - 84, 17, 84, 38, "玩家", "players", {
+      angle: 0.018,
+      fibre,
+    }),
+    go("players"),
+  );
   if (r.remote && r.remote.seat !== s.turn) {
     label(
       "等待" + r.displayName(s.turn) + "行动",

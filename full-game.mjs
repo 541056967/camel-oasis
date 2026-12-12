@@ -34,6 +34,7 @@ try {
     await page.clock.fastForward(ms);
   }
   await page.clock.fastForward(100);
+  await tap(235, 450);
   await tap(575, 350, 6500);
   await tap(875, 490);
   await tap(480, 300);
