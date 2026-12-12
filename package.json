@@ -16,6 +16,7 @@
     "@types/three": "^0.180.0",
     "@types/ws": "^8.18.2",
     "esbuild": "^0.25.5",
+    "mysql2": "^3.26.0",
     "playwright-core": "^1.51.1",
     "three": "^0.180.0",
     "tsx": "^4.19.4",

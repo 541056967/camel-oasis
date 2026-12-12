@@ -9,27 +9,19 @@ import {
   view,
   legal,
 } from "../src/rules/index";
-import { nickname, publicEntry, type Profile, type HistoryEntry } from "../src/players";
-type Seat = Profile & {
-  identity?: string;
-  token: string;
-  ready: boolean;
-  ws?: WebSocket;
-};
-type Room = {
-  code: string;
-  seats: Seat[];
-  game?: Game;
-  history: HistoryEntry[];
-  deadline?: number;
-  timer?: NodeJS.Timeout;
-  expires?: NodeJS.Timeout;
-};
+import {
+  nickname,
+  publicEntry,
+  type Profile,
+  type HistoryEntry,
+} from "../src/players";
+import { memoryStore, type Room, type Store } from "./store";
 export function serve(
   port: number,
   host = "127.0.0.1",
   timeout = 90000,
   verify?: (code: string) => Promise<string>,
+  store: Store = memoryStore(),
 ) {
   const http = createServer((req, res) => {
     if (
@@ -46,178 +38,279 @@ export function serve(
       res.end();
     }
   });
-  const server = new WebSocketServer({ server: http, maxPayload: 4096 }),
-    rooms = new Map<string, Room>();
-  function broadcast(r: Room, action?: Action) {
-    const seats = r.seats.map((s) => ({ ready: s.ready, online: !!s.ws, nickname: s.nickname, avatar: s.avatar }));
-    r.seats.forEach((p, seat) =>
-      p.ws?.send(
+  const server = new WebSocketServer({ server: http, maxPayload: 4096 });
+  const clients = new Map<
+    WebSocket,
+    { code: string; connection: string; rev: number }
+  >();
+  const lease = 30000,
+    retention = 24 * 3600000;
+  function broadcast(r: Room) {
+    for (const [ws, c] of clients) {
+      if (
+        c.code !== r.code ||
+        c.rev >= r.rev ||
+        ws.readyState !== WebSocket.OPEN
+      )
+        continue;
+      const seat = r.seats.findIndex((s) => s.connection === c.connection);
+      if (seat < 0) {
+        clients.delete(ws);
+        ws.close(4001, "seat replaced");
+        continue;
+      }
+      c.rev = r.rev;
+      ws.send(
         JSON.stringify({
           code: r.code,
           seat,
-          token: p.token,
-          seats,
+          token: r.seats[seat].token,
+          seats: r.seats.map((s) => ({
+            ready: s.ready,
+            online: s.until > Date.now(),
+            avatar: s.avatar,
+            nickname: s.nickname,
+          })),
           history: r.history,
-          remainingMs: r.deadline === undefined ? undefined : Math.max(0,r.deadline-Date.now()),
           game: r.game && view(r.game, seat),
+          remainingMs:
+            r.deadline === undefined
+              ? undefined
+              : Math.max(0, r.deadline - Date.now()),
           action:
-            action?.type === "winner" || action?.type === "loser"
-              ? { type: action.type }
-              : action,
+            r.action?.type === "winner" || r.action?.type === "loser"
+              ? { type: r.action.type }
+              : r.action,
         }),
-      ),
-    );
-  }
-  function advance(r: Room, action?: Action) {
-    clearTimeout(r.timer);
-    r.deadline = r.game && !r.game.finished ? Date.now()+timeout : undefined;
-    broadcast(r, action);
-    if (r.game && !r.game.finished)
-      r.timer = setTimeout(() => {
-        if (!r.game) return;
-        const roll = { type: "roll" } as const;
-        const before = r.game;
-        r.game = play(before, before.turn, roll);
-        r.history.push(publicEntry(before,r.game,roll,true));
-        advance(r, roll);
-      }, timeout).unref();
-  }
-  server.on("close", () => {
-    http.close();
-    for (const r of rooms.values()) {
-      clearTimeout(r.timer);
-      clearTimeout(r.expires);
+      );
     }
+  }
+  function playTurn(r: Room, seat: number, action: Action, auto = false) {
+    const before = r.game!;
+    r.game = play(before, seat, action);
+    r.history.push(publicEntry(before, r.game, action, auto));
+    r.action = action;
+    r.deadline = r.game.finished ? undefined : Date.now() + timeout;
+  }
+  let polling = false;
+  const poll = setInterval(
+    async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        for (const code of new Set([...clients.values()].map((c) => c.code))) {
+          const local = new Set(
+            [...clients.values()]
+              .filter((c) => c.code === code)
+              .map((c) => c.connection),
+          );
+          const r = await store.edit(code, (r) => {
+            if (!r) return;
+            for (const s of r.seats) {
+              if (
+                s.connection &&
+                local.has(s.connection) &&
+                s.until < Date.now() + lease / 2
+              ) {
+                s.until = Date.now() + lease;
+                r.expires = Date.now() + retention;
+              } else if (s.connection && s.until < Date.now()) {
+                delete s.connection;
+                s.ready = false;
+                r.rev++;
+              }
+            }
+            if (
+              r.deadline &&
+              r.deadline <= Date.now() &&
+              r.game &&
+              r.seats.some((s) => s.until > Date.now())
+            ) {
+              playTurn(r, r.game.turn, { type: "roll" }, true);
+              r.rev++;
+            }
+            return r;
+          });
+          if (r) broadcast(r);
+        }
+      } catch {
+        console.warn("房间同步暂时不可用");
+      } finally {
+        polling = false;
+      }
+    },
+    Math.min(350, timeout),
+  ).unref();
+  server.on("close", () => {
+    clearInterval(poll);
+    http.close();
+    void store.close();
   });
   server.on("connection", (ws) => {
-    let room: Room | undefined, me: Seat | undefined;
+    let pending = Promise.resolve();
     ws.on("error", () => ws.terminate());
-    let checking = false;
-    ws.on("message", async (buf) => {
-      if (checking) return;
-      try {
-        const m = JSON.parse(String(buf));
-        if (!room) {
-          if (!["create", "join", "resume"].includes(m.op))
-            throw Error("无效请求");
-          let identity: string | undefined;
-          if (verify) {
-            checking = true;
-            try {
-              identity = await verify(m.login);
-              if (!identity) throw Error("微信登录失败");
-            } finally {
-              checking = false;
-            }
-            if (ws.readyState !== WebSocket.OPEN) return;
-          }
-          let code = m.code;
-          if (m.op === "create") {
+    ws.on("message", (buf) => {
+      pending = pending
+        .then(async () => {
+          if (ws.readyState !== WebSocket.OPEN) return;
+          const m = JSON.parse(String(buf));
+          const client = clients.get(ws);
+          if (!client) {
+            if (!["create", "join", "resume"].includes(m.op))
+              throw Error("无效请求");
+            const identity = verify ? await verify(m.login) : undefined;
+            if (verify && !identity) throw Error("微信登录失败");
+            const connection = randomBytes(16).toString("hex");
+            let room: Room | undefined;
             do {
-              code = String(randomInt(100000, 1000000));
-            } while (rooms.has(code));
-            rooms.set(code, { code, seats: [], history: [] });
+              const code =
+                m.op === "create" ? String(randomInt(100000, 1000000)) : m.code;
+              if (typeof code !== "string" || !/^\d{6}$/.test(code))
+                throw Error("房间不存在");
+              let collision = false;
+              room = await store.edit(code, (r) => {
+                if (m.op === "create") {
+                  if (r) {
+                    collision = true;
+                    return r;
+                  }
+                  r = { code, rev: 0, seats: [], history: [], expires: 0 };
+                }
+                if (!r) throw Error("房间不存在");
+                let seat = identity
+                  ? r.seats.find((s) => s.identity === identity)
+                  : undefined;
+                if (m.op === "resume") {
+                  seat = r.seats.find(
+                    (s) =>
+                      s.token && s.token === m.token && s.identity === identity,
+                  );
+                  if (!seat) throw Error("座位已失效");
+                } else if (seat) {
+                  if (seat.until > Date.now()) throw Error("已在房间中");
+                } else {
+                  if (r.game || r.seats.length >= 8)
+                    throw Error("房间已满或已开局");
+                  seat = {
+                    identity,
+                    token: randomBytes(24).toString("hex"),
+                    nickname: nickname(m.profile?.nickname),
+                    avatar:
+                      Number.isInteger(m.profile?.avatar) &&
+                      m.profile.avatar >= 0 &&
+                      m.profile.avatar < 8
+                        ? m.profile.avatar
+                        : r.seats.length,
+                    ready: false,
+                    until: 0,
+                  };
+                  r.seats.push(seat);
+                }
+                if (
+                  r.deadline &&
+                  r.deadline < Date.now() &&
+                  !r.seats.some((s) => s.until > Date.now())
+                )
+                  r.deadline = Date.now() + timeout;
+                seat.connection = connection;
+                seat.until = Date.now() + lease;
+                r.expires = Date.now() + retention;
+                r.rev++;
+                return r;
+              });
+              if (!collision) break;
+            } while (true);
+            if (room && ws.readyState === WebSocket.OPEN) {
+              clients.set(ws, { code: room.code, connection, rev: -1 });
+              broadcast(room);
+            }
+            return;
           }
-          const r = rooms.get(code);
-          if (!r) throw Error("房间不存在");
-          const existing = identity
-            ? r.seats.find((p) => p.identity === identity)
-            : undefined;
-          if (m.op === "join" && existing) {
-            if (existing.ws) throw Error("已在房间中");
-            me = existing;
-          } else if (m.op === "resume") {
-            const p = r.seats.find((p) => p.token === m.token);
-            if (!p || !m.token || p.identity !== identity)
-              throw Error("座位已失效");
-            p.ws?.terminate();
-            me = p;
-          } else {
-            if (
-              !["join", "create"].includes(m.op) ||
-              r.game ||
-              r.seats.length >= 8
-            )
-              throw Error("房间已满或已开局");
-            me = {
-              nickname: nickname(m.profile?.nickname),
-              avatar: Number.isInteger(m.profile?.avatar) && m.profile.avatar >= 0 && m.profile.avatar < 8 ? m.profile.avatar : r.seats.length,
-              identity,
-              token: randomBytes(24).toString("hex"),
-              ready: false,
-            };
-            r.seats.push(me);
+          const r = await store.edit(client.code, (r) => {
+            if (!r) throw Error("房间不存在");
+            const i = r.seats.findIndex(
+              (s) => s.connection === client.connection,
+            );
+            if (i < 0) throw Error("座位已失效");
+            const me = r.seats[i];
+            if (m.op === "leave") {
+              if (!r.game) r.seats.splice(i, 1);
+              else {
+                delete me.connection;
+                delete me.identity;
+                me.until = 0;
+                me.token = "";
+                me.ready = false;
+              }
+            } else if (m.op === "profile" && !r.game) {
+              if (
+                typeof m.nickname !== "string" ||
+                !Number.isInteger(m.avatar) ||
+                m.avatar < 0 ||
+                m.avatar > 7
+              )
+                throw Error("玩家资料无效");
+              me.nickname = nickname(m.nickname);
+              me.avatar = m.avatar;
+            } else if (m.op === "ready" && !r.game) me.ready = !me.ready;
+            else if (
+              m.op === "start" &&
+              !r.game &&
+              i === 0 &&
+              r.seats.length >= 3 &&
+              r.seats.every((s) => s.ready && s.until > Date.now())
+            ) {
+              r.game = createGame(r.seats.length);
+              r.deadline = Date.now() + timeout;
+            } else if (
+              m.op === "play" &&
+              r.game &&
+              m.version === r.game.version
+            ) {
+              const action = legal(r.game).find((a) =>
+                Object.entries(a).every(([k, v]) => m.action?.[k] === v),
+              );
+              if (!action) throw Error("非法操作");
+              playTurn(r, i, action);
+            } else throw Error("请检查准备状态、回合或版本");
+            r.rev++;
+            r.expires = Date.now() + retention;
+            return r.seats.length ? r : undefined;
+          });
+          if (m.op === "leave") {
+            clients.delete(ws);
+            ws.close();
           }
-          room = r;
-          me.ws = ws;
-          clearTimeout(r.expires);
-          broadcast(r);
-          return;
-        }
-        if (!me || me.ws !== ws) throw Error("连接已替换");
-        const r = room,
-          i = r.seats.indexOf(me);
-        if (m.op === "leave") {
-          if (!r.game) r.seats.splice(i, 1);
-          me.token = "";
-          ws.close();
-          if (!r.seats.length) rooms.delete(r.code);
-          return;
-        }
-        if (m.op === "profile" && !r.game) {
-          if (typeof m.nickname !== "string" || !Number.isInteger(m.avatar) || m.avatar < 0 || m.avatar > 7) throw Error("玩家资料无效");
-          me.nickname = nickname(m.nickname);
-          me.avatar = m.avatar;
-          broadcast(r);
-          return;
-        }
-        if (m.op === "ready" && !r.game) {
-          me.ready = !me.ready;
-          broadcast(r);
-          return;
-        }
-        if (
-          m.op === "start" &&
-          i === 0 &&
-          !r.game &&
-          r.seats.length >= 3 &&
-          r.seats.every((p) => p.ready && p.ws)
-        ) {
-          r.game = createGame(r.seats.length);
-          advance(r);
-          return;
-        }
-        if (m.op === "play" && r.game && m.version === r.game.version) {
-          const action = legal(r.game).find((a) =>
-            Object.entries(a).every(([k, v]) => m.action?.[k] === v),
-          );
-          if (!action) throw Error("非法操作");
-          const before = r.game;
-          r.game = play(before, i, action);
-          r.history.push(publicEntry(before,r.game,action));
-          advance(r, action);
-          return;
-        }
-        throw Error("请检查准备状态、回合或版本");
-      } catch (e) {
-        ws.send(
-          JSON.stringify({
-            error: e instanceof Error ? e.message : "操作失败",
-          }),
-        );
-      }
+          if (r) broadcast(r);
+        })
+        .catch((e) => {
+          if (ws.readyState === WebSocket.OPEN)
+            ws.send(
+              JSON.stringify({
+                error: e instanceof Error ? e.message : "操作失败",
+              }),
+            );
+        });
     });
     ws.on("close", () => {
-      if (!room || !me || me.ws !== ws) return;
-      me.ws = undefined;
-      me.ready = false;
-      broadcast(room);
-      const r = room;
-      if (!r.seats.some((p) => p.ws))
-        r.expires = setTimeout(() => {
-          clearTimeout(r.timer);
-          rooms.delete(r.code);
-        }, 600000).unref();
+      const c = clients.get(ws);
+      clients.delete(ws);
+      if (!c) return;
+      void store
+        .edit(c.code, (r) => {
+          const seat = r?.seats.find((s) => s.connection === c.connection);
+          if (r && seat) {
+            delete seat.connection;
+            seat.ready = false;
+            seat.until = 0;
+            r.rev++;
+          }
+          return r;
+        })
+        .then((r) => {
+          if (r) broadcast(r);
+        })
+        .catch(() => {});
     });
   });
   http.listen(port, host);

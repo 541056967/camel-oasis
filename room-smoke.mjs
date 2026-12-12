@@ -75,6 +75,10 @@ try {
   await click(a, 480, 490);
   await has(c, "掷骰");
   await has(d, "等待玩家 2");
+  await d.reload();
+  await has(d, "继续 "+code);
+  await click(d,660,431);
+  await has(d,"等待玩家 2");
   await click(d, 570, 46);
   await has(d,"玩家资产");
   await click(d, 218, 413);

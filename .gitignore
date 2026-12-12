@@ -14,3 +14,4 @@ project.private.config.json
 .env.*
 deploy/rooms.cjs
 cloudcontainers/camel-rooms/rooms.cjs
+.room-data/

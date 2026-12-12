@@ -2,11 +2,12 @@ import type { ProfileStore } from "./players";
 import { Race, Label, Button } from "./race";
 import type { Game, Action } from "./rules/index";
 import { nickname, avatar, type HistoryEntry, type Profile } from "./players";
+export type RecoveryStore = {read():string; write(value:string):void};
 type Socket = { send: (data: string) => void; close: () => void };
 export type Connect = (
   open: () => void,
   message: (data: string) => void,
-  close: () => void,
+  close: (code?:number) => void,
 ) => Socket;
 type Snapshot = {
   code: string;
@@ -25,6 +26,7 @@ export function online(
   share?: (code: string) => void,
   editName?: (current: string) => Promise<string | undefined>,
   profileStore?: ProfileStore,
+  recovery?: RecoveryStore,
 ) {
   let socket: Socket | undefined,
     room: Snapshot | undefined,
@@ -33,6 +35,15 @@ export function online(
   let status = "",
     digits = "",
     visible = false;
+  let saved: {code:string;token:string}|undefined;
+  try {
+    const v=JSON.parse(recovery?.read() || "null");
+    if(v && /^\d{6}$/.test(v.code) && /^[a-f0-9]{48}$/.test(v.token))saved=v;
+  } catch { /* Unavailable local storage. */ }
+  function remember(value?:{code:string;token:string}) {
+    if(value?.code===saved?.code && value?.token===saved?.token)return;
+    saved=value;try{recovery?.write(JSON.stringify(value ?? null));}catch{}
+  }
   function send(data: object) {
     socket?.send(JSON.stringify(data));
   }
@@ -56,11 +67,13 @@ export function online(
         if (!m.error) {
           const opening = room && !room.game && request.op !== "resume";
           room = m;
+          remember({code:m.code,token:m.token});
           if (m.game) {
             const game = m.game;
             if (!race) {
               race = new Race(game.players.length);
               race.state = race.before = game;
+              race.time = 10;
               if (opening && game.version === 0) race.startEntrance();
               race.menu = game.settlement ? "score" : "main";
               race.remote = {
@@ -83,6 +96,9 @@ export function online(
             if (m.history) race.history = m.history;
             race.deadline = typeof m.remainingMs === "number" ? Date.now() + m.remainingMs : undefined;
           }
+        } else if (m.error==="座位已失效" || m.error==="房间不存在") {
+          if(request.op==="resume")remember();
+          epoch++;socket?.close();socket=room=race=undefined;
         } else if (!room) {
           epoch++;
           socket?.close();
@@ -90,9 +106,10 @@ export function online(
         }
         refresh(race);
       },
-      () => {
+      (code) => {
         if (id !== epoch) return;
         socket = undefined;
+        if(code===4001){room=race=undefined;status="座位已在另一连接恢复";refresh();return;}
         status = room ? "正在重连…" : "服务未连接，请启动好友房服务";
         if (room)
           setTimeout(() => {
@@ -105,6 +122,7 @@ export function online(
   }
   function leave() {
     epoch++;
+    if(room)remember();
     send({ op: "leave" });
     socket?.close();
     socket = room = race = undefined;
@@ -113,6 +131,8 @@ export function online(
     refresh();
   }
   return {
+    get savedRoom(){return saved?.code;},
+    restore(){if(saved && !socket){visible=true;join({op:"resume",...saved});}},
     get active() {
       return visible;
     },

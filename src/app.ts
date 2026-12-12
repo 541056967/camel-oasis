@@ -1,6 +1,6 @@
 import type { ProfileStore } from "./players";
 import type { soundBank } from "./audio";
-import { online, Connect } from "./online";
+import { online, Connect, RecoveryStore } from "./online";
 import { inside } from "./table";
 import { Race, raceUI } from "./race";
 import { coinDisplaySeat } from "./coin-tray";
@@ -19,6 +19,7 @@ export function game(
   share?: (code: string) => void,
   editName?: (current: string) => Promise<string | undefined>,
   profileStore?: ProfileStore,
+  recovery?: RecoveryStore,
 ) {
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
   if (!gl) throw Error("需要 WebGL 2 才能运行纸艺赛道");
@@ -74,6 +75,7 @@ export function game(
     share,
     editName,
     profileStore,
+    recovery,
   );
   function resize(width: number, height: number, dpr: number, l = 0, r = 0) {
     w = width;
@@ -171,6 +173,7 @@ export function game(
       return;
     }
     if (lobby) {
+      if(net.savedRoom)pill("继续 "+net.savedRoom,W/2+85,H/2+126,160,net.restore,true);
       pill("好友房", W / 2 - 75, H / 2 + 126, 150, net.show, true);
       g.fillStyle = "#38231fee";
       g.fillRect(W / 2 - 273, H / 2 - 112, 546, 224);

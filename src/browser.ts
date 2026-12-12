@@ -15,7 +15,7 @@ async function start() {
         const ws = new WebSocket("ws://" + location.hostname + ":8078");
         ws.onopen = open;
         ws.onmessage = (e) => msg(String(e.data));
-        ws.onclose = close;
+        ws.onclose = e=>close(e.code);
         return ws;
       },
       soundBank((path, loop = false) => {
@@ -37,6 +37,7 @@ async function start() {
         read: () => JSON.parse(localStorage.getItem("oasis-profile") || "null") ?? undefined,
         save: profile => localStorage.setItem("oasis-profile", JSON.stringify(profile)),
       },
+      {read:()=>localStorage.getItem("oasis-room") || "",write:value=>localStorage.setItem("oasis-room",value)},
     );
     function resize() {
       canvas.style.width = innerWidth + "px";

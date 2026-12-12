@@ -6,7 +6,7 @@ import { invitation, Launch } from "./invite";
 type SocketTask = {
   onOpen(f: () => void): void;
   onMessage(f: (e: { data: string }) => void): void;
-  onClose(f: () => void): void;
+  onClose(f: (event?:{code?:number}) => void): void;
   onError(f: () => void): void;
   send(o: { data: string }): void;
   close(o: object): void;
@@ -114,9 +114,9 @@ async function start() {
             });
           });
           task.onMessage((e) => msg(e.data));
-          task.onClose(() => {
+          task.onClose((event) => {
             ended = true;
-            close();
+            close(event?.code);
           });
           task.onError(() => task.close({}));
         };
@@ -185,6 +185,7 @@ async function start() {
         read: () => JSON.parse(String(wx.getStorageSync("oasis-profile") || "") || "null") ?? undefined,
         save: profile => wx.setStorageSync("oasis-profile", JSON.stringify(profile)),
       },
+      {read:()=>String(wx.getStorageSync("oasis-room")||""),write:value=>wx.setStorageSync("oasis-room",value)},
     );
     function resize() {
       const {
