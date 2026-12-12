@@ -1,3 +1,4 @@
+import { drawLedger } from "./ledger";
 import { CardLayer, cardDuration } from "./card-layer";
 import { drawCornerButton, drawHintRibbon, drawTitleBanner } from "./prompts";
 import { drawScoreSlip } from "./score-slip";
@@ -18,7 +19,7 @@ import {
   Camel,
 } from "./rules/index";
 import { smooth } from "./demo";
-import { avatar, publicEntry, type Profile, type HistoryEntry } from "./players";
+import { publicEntry, type Profile, type HistoryEntry } from "./players";
 export { names };
 export const order: Camel[] = [
   "blue",
@@ -287,7 +288,7 @@ export function raceUI(
     rect(mid - 304, H / 2 - 173, 608, 346, cream);
     label(title, mid, H / 2 - 136, 23, ink, true);
     if (r.menu !== "score")
-      pill("返回", mid - 50, H / 2 + 110, 100, go(r.menu === "history" ? r.historyReturn : "main"));
+      pill("返回", mid - 50, H / 2 + 110, 100, go("main"));
   };
   const y = H / 2;
   if (r.menu === "score") {
@@ -517,40 +518,8 @@ export function raceUI(
     pill("结束并返回大厅", mid - 95, y + 10, 190, exit, true);
     return;
   }
-  if (r.menu === "history") {
-    panel("操作记录");
-    const pages = Math.max(1, Math.ceil(r.history.length / 6));
-    const start = r.history.length - 1 - r.page * 6;
-    for (let k = 0; k < 6 && start-k >= 0; k++) {
-      const e = r.history[start-k];
-      label("第 " + e.leg + " 赛段 · " + r.displayName(e.seat) + "　" + e.text, mid-281, y-88+k*30, 15, ink);
-    }
-    if (!r.history.length) label("等待首个行动", mid, y, 17, ink, true);
-    if (r.page>0) pill("较新",mid-238,y+110,94,()=>r.page--);
-    if (r.page+1<pages) pill("更早",mid+145,y+110,94,()=>r.page++);
-    return;
-  }
-  if (r.menu === "players") {
-    panel("玩家资产 · 本赛段");
-    pill("操作记录", mid - 285, y + 110, 112, () => { r.page=0; r.historyReturn="players"; r.menu="history"; });
-    pill("退出本局", mid + 175, y + 110, 112, go("quit"));
-    s.players.forEach((p, i) => {
-      avatar(g,mid-256,y-94+i*25,r.profiles[i]?.avatar ?? i,10);
-      label(
-        r.displayName(i) +
-          "     " +
-          p.coins +
-          " 金币     掷骰 " +
-          p.rolls +
-          "    " +
-          p.tickets.map((t) => names[t.color] + t.value).join(" "),
-        mid,
-        y - 94 + i * 25,
-        15,
-        ink,
-        true,
-      );
-    });
+  if (r.menu === "history" || r.menu === "players") {
+    drawLedger(g, r, W, H, label, hit, fibre);
     return;
   }
   drawScoreSlip(g, L, r, fibre);

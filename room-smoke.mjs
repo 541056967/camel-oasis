@@ -81,8 +81,10 @@ try {
   await has(d,"等待玩家 2");
   await click(d, 885, 42);
   await has(d,"玩家资产");
-  await click(d, 218, 413);
-  await has(d,"第 1 赛段 · 纸舟");
+  await click(d, 241, 387);
+  await has(d,"操作记录");
+  await has(d,"纸舟");
+  await has(d,"掷骰 ·");
   console.log("Three clients verified profiles, turn prompts and public action history");
 } finally {
   await b.close();
