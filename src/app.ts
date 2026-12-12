@@ -3,6 +3,7 @@ import type { soundBank } from "./audio";
 import { online, Connect } from "./online";
 import { inside } from "./table";
 import { Race, raceUI } from "./race";
+import { coinDisplaySeat } from "./coin-tray";
 import type { Stock } from "./paper";
 import { lens } from "./optics";
 import * as T from "three";
@@ -100,6 +101,7 @@ export function game(
             : d.t < 5.1
               ? "蓝从中层带走红"
               : "绿留在原格，红仍在蓝上方";
+    const wallet = race ? coinDisplaySeat(race) : undefined;
     const key = [
       title,
       race?.state.version,
@@ -109,6 +111,8 @@ export function game(
       Boolean(race?.entrance),
       race?.message,
       race?.secondsLeft,
+      wallet?.seat,
+      wallet?.coins,
       audio.musicEnabled,
       d.running,
       lock,

@@ -1,4 +1,5 @@
 import { drawScoreSlip } from "./score-slip";
+import { drawCoinTray } from "./coin-tray";
 import { drawActionCards } from "./action-cards";
 import { Entrance, entranceDuration } from "./entrance";
 import type { Cue } from "./audio";
@@ -495,10 +496,19 @@ export function raceUI(
     return;
   }
   drawScoreSlip(g, L, r, fibre);
+  drawCoinTray(
+    g,
+    L,
+    H,
+    r,
+    r.moving ? undefined : hit,
+    r.moving ? undefined : go("players"),
+    fibre,
+  );
   // A light ink halo keeps the status legible directly over the dunes.
   g.save();
   g.shadowColor = "#fff1d3"; g.shadowBlur = 4;
-  label(r.message, L + 4, H - 41, 14, ink);
+  label(r.message, L + 4, H - 78, 14, ink);
   g.restore();
   if (r.moving) return;
   pill("玩家", R - 360, 19, 72, go("players"));
