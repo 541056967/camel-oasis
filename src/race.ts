@@ -1,4 +1,5 @@
 import { CardLayer, cardDuration } from "./card-layer";
+import { drawHintRibbon, drawTitleBanner } from "./prompts";
 import { drawScoreSlip } from "./score-slip";
 import { drawCoinTray } from "./coin-tray";
 import { drawActionCards } from "./action-cards";
@@ -443,16 +444,70 @@ export function raceUI(
     return;
   }
   if (r.menu === "handoff") {
-    panel("请把屏幕交给玩家 " + (s.turn + 1));
-    label(
-      "请其他玩家移开视线，提交后将自动隐藏预测。",
-      mid,
-      y - 38,
-      17,
-      ink,
-      true,
-    );
-    pill("查看我的牌", mid - 84, y + 5, 168, go("winner"), true);
+    rect(0, 0, W, H, "#27160fd4");
+    const pw = 548,
+      ph = 276,
+      px = mid - pw / 2,
+      py = y - ph / 2;
+    g.save();
+    g.shadowColor = "#160a04aa";
+    g.shadowBlur = 16;
+    g.shadowOffsetY = 6;
+    rect(px, py, pw, ph, "#f7e7bf");
+    g.restore();
+    if (fibre) {
+      g.save();
+      g.globalAlpha = 0.14;
+      g.drawImage(fibre, px, py, pw, ph);
+      g.restore();
+    }
+    g.strokeStyle = "#b88a55";
+    g.lineWidth = 2;
+    g.strokeRect(px + 6, py + 6, pw - 12, ph - 12);
+    g.save();
+    g.strokeStyle = "#a7794766";
+    g.lineWidth = 1;
+    g.setLineDash([4, 4]);
+    g.strokeRect(px + 12, py + 12, pw - 24, ph - 24);
+    g.restore();
+    drawTitleBanner(g, mid, py + 18, "请交接屏幕", {
+      emblem: "seal",
+      accent: "#59507b",
+      badge: r.displayName(s.turn),
+      badgeColor: "#9c4123",
+      fibre,
+    });
+    // 顶部密信火漆小插画
+    g.save();
+    g.translate(mid, y - 48);
+    g.fillStyle = "#59507b";
+    g.fillRect(-34, -20, 68, 42);
+    g.fillStyle = "#7a6d9d";
+    g.beginPath();
+    g.moveTo(-34, -20);
+    g.lineTo(0, 4);
+    g.lineTo(34, -20);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = "#f7e2b5aa";
+    g.lineWidth = 1.2;
+    g.stroke();
+    g.beginPath();
+    g.arc(0, 3, 11, 0, Math.PI * 2);
+    g.fillStyle = "#b83f26";
+    g.fill();
+    g.strokeStyle = "#efb54d";
+    g.lineWidth = 1.2;
+    g.stroke();
+    label("♛", 0, 3.5, 11, "#ffe39a", true);
+    g.restore();
+    drawHintRibbon(g, mid, y + 6, "请其他玩家移开视线 · 提交后自动火漆加密", {
+      icon: "seal",
+      size: 14,
+      minWidth: 372,
+    });
+    pill("返回", mid - 144, y + 58, 104, go("main"));
+    pill("查看我的牌", mid - 24, y + 58, 168, go("winner"), true);
     return;
   }
   if (r.menu === "quit") {

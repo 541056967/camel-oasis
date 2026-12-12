@@ -1,4 +1,5 @@
 import { CardLayer, cardProgress } from "./card-layer";
+import { drawHintRibbon, drawPaperTag, drawTitleBanner } from "./prompts";
 import { colors, Color, legal } from "./rules/index";
 import type { Race, Label, Button } from "./race";
 import type { Hit } from "./table";
@@ -955,14 +956,30 @@ export function cards(
 
   rect(0, 0, W, H, "#26150ee0");
   if (r.menu === "ticket" || r.pickup) {
-    text("赛 段 预 测", x, y - 168, 25);
-    text("拿取一张顶牌  ·  猜中领先者获得票面金币", x, y - 132, 15, honey);
+    drawTitleBanner(g, x, y - 172, "赛段预测", {
+      emblem: "tickets",
+      badge: "第 " + r.state.leg + " 赛段",
+      badgeColor: "#256150",
+      fibre,
+    });
+    drawHintRibbon(g, x, y - 129, "拿取一张顶牌 · 猜中领先者获得票面金币", {
+      icon: "coin",
+      size: 13.5,
+    });
     colors.forEach((c, i) => {
       const a = x + (i - 2) * 135,
         used = r.state.players
           .flatMap((p) => p.tickets)
           .filter((t) => t.color === c).length;
-      if (used === 4) text("已取完", a, y);
+      if (used === 4) {
+        drawPaperTag(g, a, y, "已取完", {
+          fill: "rgba(56, 36, 26, 0.85)",
+          stroke: "#c9b28a77",
+          color: "#d9ccb4",
+          size: 14,
+          angle: -0.09,
+        });
+      }
       for (let j = 3; j >= used; j--) {
         const p = placement(i, j);
         ticket(c, j, a + p.dx, y + p.dy, p.angle);
@@ -977,7 +994,13 @@ export function cards(
           ],
           () => r.act({ type: "ticket", color: c }),
         );
-      text("余 " + (4 - used) + " 张", a, y + 115, 14, honey);
+      drawPaperTag(g, a, y + 117, "余 " + (4 - used), {
+        dots: 4 - used,
+        maxDots: 4,
+        dotColor: used === 4 ? "#a8987c" : theme[c].light,
+        stroke: used === 4 ? "#a8987c55" : "#efb54d77",
+        color: used === 4 ? "#c7baa2" : "#ffe39a",
+      });
     });
     if (r.pickup) {
       const c = r.pickup,
@@ -1003,22 +1026,28 @@ export function cards(
       }
       ticket(c, j, 0, 0, frame.angle, undefined, pose);
       g.restore();
-      text(r.displayName(r.before.turn) + " 收票", x + 105, y + 163);
+      drawHintRibbon(
+        g,
+        x + 92,
+        y + 163,
+        r.displayName(r.before.turn) + " 收下" + names[c] + "色票",
+        {
+          icon: "spark",
+          iconColor: theme[c].light,
+          size: 14,
+        },
+      );
     } else pill("返回", x - 54, y + 147, 108, () => (r.menu = "main"));
     return;
   }
   if (r.menu === "side") {
-    // 顶部标题：格号徽章 + 主标题
-    g.save();
-    g.fillStyle = "rgba(42, 24, 14, 0.72)";
-    g.strokeStyle = "#efb54d88";
-    g.lineWidth = 1.5;
-    rrect(x - 134, y - 183, 76, 30, 15);
-    g.fill();
-    g.stroke();
-    g.restore();
-    text("第 " + r.space + " 格", x - 96, y - 168, 15, honey);
-    text("选择观众牌", x + 22, y - 168, 22, paper);
+    drawTitleBanner(g, x, y - 168, "选择观众牌", {
+      emblem: "tile",
+      badge: "第 " + r.space + " 格",
+      badgeColor: "#9c4123",
+      badgeSide: "left",
+      fibre,
+    });
 
     const archWindow = (w: number, h: number, topY: number) =>
       archPath(g, w, h, topY, 34);
@@ -1279,17 +1308,11 @@ export function cards(
     }
 
     // 底部金币提示丝带
-    g.save();
-    g.fillStyle = "rgba(42, 24, 14, 0.72)";
-    g.strokeStyle = "#efb54d66";
-    g.lineWidth = 1.2;
-    rrect(x - 118, y + 114, 236, 28, 14);
-    g.fill();
-    g.stroke();
-    g.restore();
-    dot(x - 94, y + 128, 8, honey);
-    dot(x - 94, y + 128, 5, "#fff2c6");
-    text("触发时，牌主获得 1 金币", x + 8, y + 128, 14, honey);
+    drawHintRibbon(g, x, y + 128, "触发时，牌主获得 1 金币", {
+      icon: "coin",
+      size: 14,
+      minWidth: 238,
+    });
 
     pill("重新选格", x - 70, y + 154, 140, () => (r.menu = "tile"));
     return;
@@ -1297,7 +1320,13 @@ export function cards(
   if (r.sealing) {
     const t = cardProgress(r.time);
     const isWin = r.sealing === "winner";
-    text(isWin ? "冠军预测已密封" : "垫底预测已密封", x, y + 120, 22);
+    drawHintRibbon(g, x, y + 120, isWin ? "冠军预测已加盖火漆密封" : "垫底预测已加盖火漆密封", {
+      icon: "seal",
+      accent: isWin ? "#efb54dcc" : "#c099b7cc",
+      textColor: "#fff2d0",
+      size: 17,
+      minWidth: 256,
+    });
     sheet(
       x,
       y + 55 - 95 * t,
@@ -1343,7 +1372,13 @@ export function cards(
     );
     return;
   }
-  text("最终预测  ·  " + r.displayName(r.state.turn), x, y - 190, 22);
+  drawTitleBanner(g, x, y - 188, "最终预测", {
+    emblem: "seal",
+    accent: r.menu === "winner" ? "#914f27" : "#5e3f56",
+    badge: r.displayName(r.state.turn),
+    badgeColor: r.menu === "winner" ? "#9c4123" : "#644468",
+    fibre,
+  });
   for (const [i, side] of (["winner", "loser"] as const).entries()) {
     const count = r.state.bets.filter((b) => b.type === side).length;
     const a = x + (i - 0.5) * 253,
@@ -1418,12 +1453,17 @@ export function cards(
       );
     }
   }
-  text(
-    "点选手牌，密封放入" + (r.menu === "winner" ? "冠军" : "垫底") + "牌堆",
+  drawHintRibbon(
+    g,
     x,
     y - 26,
-    15,
-    honey,
+    "点选手牌，密封放入" + (r.menu === "winner" ? "冠军" : "垫底") + "牌堆",
+    {
+      icon: r.menu === "winner" ? "crown" : "hourglass",
+      iconColor: r.menu === "winner" ? honey : "#d4b2d8",
+      accent: r.menu === "winner" ? "#efb54d99" : "#b88ec099",
+      size: 14,
+    },
   );
   const available = legal(r.state);
   const targetingWinner = r.menu === "winner";

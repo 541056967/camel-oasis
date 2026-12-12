@@ -1,0 +1,479 @@
+const serif = "Georgia, 'Songti SC', 'Noto Serif CJK SC', serif";
+const cream = "#f7e7bf";
+const parchment = "#fff3d4";
+const ink = "#43261b";
+const honey = "#efb54d";
+const warmGold = "#ffe39a";
+
+function measure(
+  g: CanvasRenderingContext2D,
+  text: string,
+  size: number,
+  font: string,
+) {
+  g.font = font;
+  const w = g.measureText?.(text)?.width;
+  if (typeof w === "number" && Number.isFinite(w) && w > 0) return w;
+  let est = 0;
+  for (const ch of text) est += ch.charCodeAt(0) > 127 ? size * 0.98 : size * 0.56;
+  return est;
+}
+
+function rrect(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const rad = Math.min(r, w / 2, h / 2);
+  g.beginPath();
+  g.moveTo(x + rad, y);
+  g.lineTo(x + w - rad, y);
+  g.arcTo(x + w, y, x + w, y + rad, rad);
+  g.lineTo(x + w, y + h - rad);
+  g.arcTo(x + w, y + h, x + w - rad, y + h, rad);
+  g.lineTo(x + rad, y + h);
+  g.arcTo(x, y + h, x, y + h - rad, rad);
+  g.lineTo(x, y + rad);
+  g.arcTo(x, y, x + rad, y, rad);
+  g.closePath();
+}
+
+function poly(
+  g: CanvasRenderingContext2D,
+  pts: [number, number][],
+  fill: string,
+  stroke?: string,
+  lineWidth = 1.2,
+) {
+  g.beginPath();
+  pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath();
+  g.fillStyle = fill;
+  g.fill();
+  if (stroke) {
+    g.strokeStyle = stroke;
+    g.lineWidth = lineWidth;
+    g.stroke();
+  }
+}
+
+function diamond(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  fill: string,
+) {
+  poly(
+    g,
+    [
+      [x, y - r],
+      [x + r, y],
+      [x, y + r],
+      [x - r, y],
+    ],
+    fill,
+  );
+}
+
+export type BannerEmblem = "pyramid" | "tickets" | "tile" | "seal";
+
+function drawEmblem(
+  g: CanvasRenderingContext2D,
+  kind: BannerEmblem,
+  x: number,
+  y: number,
+  accent: string,
+) {
+  g.save();
+  g.translate(x, y);
+  if (kind === "pyramid") {
+    poly(g, [[-9, 7], [0, -8], [9, 7]], "#edb352");
+    poly(g, [[0, -8], [3, 7], [9, 7]], "#ba622a");
+    poly(g, [[-3, -3], [0, -8], [3, -3]], "#fff2ba");
+  } else if (kind === "tickets") {
+    poly(g, [[-8, -5], [5, -8], [8, 5], [-5, 8]], "#256150");
+    poly(g, [[-5, -6], [8, -4], [6, 8], [-7, 6]], "#3b806b", cream, 0.9);
+    diamond(g, 1, 1, 3, honey);
+  } else if (kind === "tile") {
+    poly(g, [[-9, 7], [-3, -6], [2, 6]], "#49a078");
+    poly(g, [[1, 6], [6, -7], [10, 7]], "#c95a35");
+  } else {
+    poly(g, [[-9, -6], [9, -6], [9, 6], [-9, 6]], accent, cream, 0.9);
+    poly(g, [[-9, -6], [0, 1], [9, -6]], "#ffffff28");
+    g.beginPath();
+    g.arc(0, 1, 3.3, 0, Math.PI * 2);
+    g.fillStyle = "#c44525";
+    g.fill();
+    g.beginPath();
+    g.arc(0, 1, 1.5, 0, Math.PI * 2);
+    g.fillStyle = honey;
+    g.fill();
+  }
+  g.restore();
+}
+
+/**
+ * 纸艺燕尾横幅：用于四个行动弹窗的顶部主标题，支持左侧微徽标与内置火漆/纸签徽章。
+ */
+export function drawTitleBanner(
+  g: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  title: string,
+  opts: {
+    badge?: string;
+    badgeColor?: string;
+    badgeSide?: "left" | "right";
+    emblem?: BannerEmblem;
+    accent?: string;
+    light?: boolean;
+    fibre?: CanvasImageSource;
+  } = {},
+) {
+  const {
+    badge,
+    badgeColor = "#9e3b24",
+    badgeSide = "right",
+    emblem,
+    accent = "#a7472b",
+    light = false,
+    fibre,
+  } = opts;
+
+  const titleFont = "bold 20px " + serif;
+  const badgeFont = "bold 13px " + serif;
+  const titleW = measure(g, title, 20, titleFont);
+  const badgeW = badge ? Math.max(54, measure(g, badge, 13, badgeFont) + 22) : 0;
+  const emblemW = emblem ? 26 : 0;
+  const gap = badge ? 14 : 0;
+  const contentW = emblemW + titleW + gap + badgeW;
+  const w = Math.max(204, contentW + 52);
+  const h = 40;
+  const halfW = w / 2;
+  const halfH = h / 2;
+
+  g.save();
+  g.translate(cx, cy);
+
+  // 两侧反折燕尾飘带（提供立体剪纸纵深）
+  const tailFill = light ? "#cfa46b" : "#3a2117";
+  const foldFill = light ? "#9b6d3c" : "#22120b";
+  for (const s of [-1, 1]) {
+    poly(
+      g,
+      [
+        [s * (halfW - 6), -halfH + 6],
+        [s * (halfW + 22), -halfH + 6],
+        [s * (halfW + 13), 4],
+        [s * (halfW + 22), halfH + 4],
+        [s * (halfW - 6), halfH + 4],
+      ],
+      tailFill,
+      light ? "#7c522a" : "#efb54d66",
+      1,
+    );
+    // 反折三角暗面
+    poly(
+      g,
+      [
+        [s * (halfW - 6), halfH],
+        [s * (halfW - 14), halfH + 4],
+        [s * (halfW - 6), halfH + 4],
+      ],
+      foldFill,
+    );
+  }
+
+  // 主横幅纸牌（切角折纸外形 + 投影）
+  const k = 7;
+  const body: [number, number][] = [
+    [-halfW + k, -halfH],
+    [halfW - k, -halfH],
+    [halfW, -halfH + k],
+    [halfW, halfH - k],
+    [halfW - k, halfH],
+    [-halfW + k, halfH],
+    [-halfW, halfH - k],
+    [-halfW, -halfH + k],
+  ];
+
+  g.save();
+  g.shadowColor = "#1a0c0599";
+  g.shadowBlur = 10;
+  g.shadowOffsetY = 4;
+  poly(
+    g,
+    body,
+    light ? cream : "#4a2c1e",
+    light ? "#7d4f2a" : "#efb54dcc",
+    1.8,
+  );
+  g.restore();
+
+  if (fibre) {
+    g.save();
+    g.beginPath();
+    body.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.clip();
+    g.globalAlpha = light ? 0.14 : 0.08;
+    g.drawImage(fibre, -halfW, -halfH, w, h);
+    g.restore();
+  }
+
+  // 内侧折痕虚线框
+  g.save();
+  g.strokeStyle = light ? "#a3754477" : "#f7e2b544";
+  g.lineWidth = 1;
+  g.setLineDash([3.5, 3]);
+  rrect(g, -halfW + 5, -halfH + 4.5, w - 10, h - 9, 4);
+  g.stroke();
+  g.restore();
+
+  // 左右装饰金色小菱形铆钉
+  for (const s of [-1, 1]) diamond(g, s * (halfW - 14), 0, 3.4, light ? accent : honey);
+
+  // 内容居中排布
+  let cursor = -contentW / 2;
+  const drawBadge = () => {
+    if (!badge) return;
+    const bx = cursor;
+    g.save();
+    rrect(g, bx, -11.5, badgeW, 23, 11.5);
+    g.fillStyle = badgeColor;
+    g.fill();
+    g.strokeStyle = light ? "#f7e2b5cc" : "#ffe09a99";
+    g.lineWidth = 1.1;
+    g.stroke();
+    g.font = badgeFont;
+    g.fillStyle = parchment;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(badge, bx + badgeW / 2, 0.5);
+    g.restore();
+    cursor += badgeW;
+  };
+
+  if (emblem) {
+    drawEmblem(g, emblem, cursor + 9, 0, accent);
+    cursor += emblemW;
+  }
+  if (badge && badgeSide === "left") {
+    drawBadge();
+    cursor += gap;
+  }
+
+  // 衬线主标题（轻浮雕阴影）
+  g.font = titleFont;
+  g.textAlign = "left";
+  g.textBaseline = "middle";
+  g.fillStyle = light ? "#ffffff88" : "#1c0d06aa";
+  g.fillText(title, cursor, 1.5);
+  g.fillStyle = light ? ink : parchment;
+  g.fillText(title, cursor, 0);
+  cursor += titleW;
+
+  if (badge && badgeSide === "right") {
+    cursor += gap;
+    drawBadge();
+  }
+
+  g.restore();
+}
+
+/**
+ * 纸艺提示丝带：用于操作指引、规则提示或状态反馈，替代悬空纯文本。
+ */
+export function drawHintRibbon(
+  g: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  text: string,
+  opts: {
+    icon?: "coin" | "crown" | "hourglass" | "die" | "spark" | "seal";
+    iconColor?: string;
+    accent?: string;
+    textColor?: string;
+    size?: number;
+    minWidth?: number;
+  } = {},
+) {
+  const {
+    icon,
+    iconColor = honey,
+    accent = "#efb54d77",
+    textColor = warmGold,
+    size = 14,
+    minWidth = 0,
+  } = opts;
+
+  const font = "bold " + size + "px " + serif;
+  const textW = measure(g, text, size, font);
+  const iconW = icon ? 22 : 0;
+  const contentW = iconW + textW;
+  const w = Math.max(minWidth, contentW + 38);
+  const h = size + 14;
+  const halfW = w / 2;
+  const halfH = h / 2;
+
+  g.save();
+  g.translate(cx, cy);
+
+  // 切角羊皮纸深底丝带
+  const cut = 6;
+  const pts: [number, number][] = [
+    [-halfW + cut, -halfH],
+    [halfW - cut, -halfH],
+    [halfW, 0],
+    [halfW - cut, halfH],
+    [-halfW + cut, halfH],
+    [-halfW, 0],
+  ];
+  g.save();
+  g.shadowColor = "#160a0477";
+  g.shadowBlur = 6;
+  g.shadowOffsetY = 2;
+  poly(g, pts, "rgba(44, 24, 15, 0.84)", accent, 1.25);
+  g.restore();
+
+  // 两侧金色细饰点
+  for (const s of [-1, 1]) diamond(g, s * (halfW - 10), 0, 2.3, iconColor);
+
+  const startX = -contentW / 2;
+  if (icon) {
+    const ix = startX + 8;
+    if (icon === "coin") {
+      g.beginPath();
+      g.arc(ix, 0, 7.5, 0, Math.PI * 2);
+      g.fillStyle = honey;
+      g.fill();
+      g.beginPath();
+      g.arc(ix, 0, 4.8, 0, Math.PI * 2);
+      g.fillStyle = "#fff1c5";
+      g.fill();
+      g.font = "bold 9px " + serif;
+      g.fillStyle = "#7b4315";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText("1", ix, 0.5);
+    } else if (icon === "die") {
+      poly(
+        g,
+        [
+          [ix - 6, -5],
+          [ix + 6, -5],
+          [ix + 6, 5],
+          [ix - 6, 5],
+        ],
+        iconColor,
+        parchment,
+        1.1,
+      );
+      g.beginPath();
+      g.arc(ix, 0, 1.8, 0, Math.PI * 2);
+      g.fillStyle = parchment;
+      g.fill();
+    } else if (icon === "seal") {
+      g.beginPath();
+      g.arc(ix, 0, 7.5, 0, Math.PI * 2);
+      g.fillStyle = "#b83f26";
+      g.fill();
+      g.strokeStyle = honey;
+      g.lineWidth = 1;
+      g.stroke();
+      g.beginPath();
+      g.arc(ix, 0, 2.6, 0, Math.PI * 2);
+      g.fillStyle = honey;
+      g.fill();
+    } else if (icon === "crown" || icon === "hourglass") {
+      g.font = "bold 13px " + serif;
+      g.fillStyle = iconColor;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(icon === "crown" ? "♛" : "◆", ix, 0.5);
+    } else {
+      diamond(g, ix, 0, 4.2, iconColor);
+    }
+  }
+
+  g.font = font;
+  g.textAlign = "left";
+  g.textBaseline = "middle";
+  g.fillStyle = "#190a0499";
+  g.fillText(text, startX + iconW, 1.2);
+  g.fillStyle = textColor;
+  g.fillText(text, startX + iconW, 0);
+  g.restore();
+}
+
+/**
+ * 小型纸签计数/状态章：用于每叠赛段票下方的余量、取完印章、收票提示等。
+ */
+export function drawPaperTag(
+  g: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  text: string,
+  opts: {
+    fill?: string;
+    stroke?: string;
+    color?: string;
+    size?: number;
+    dots?: number;
+    maxDots?: number;
+    dotColor?: string;
+    angle?: number;
+  } = {},
+) {
+  const {
+    fill = "rgba(44, 24, 15, 0.82)",
+    stroke = "#efb54d77",
+    color = warmGold,
+    size = 12.5,
+    dots,
+    maxDots = 4,
+    dotColor = honey,
+    angle = 0,
+  } = opts;
+  const font = "bold " + size + "px " + serif;
+  const textW = measure(g, text, size, font);
+  const dotsW = dots !== undefined ? maxDots * 7 + 6 : 0;
+  const w = Math.max(76, textW + dotsW + 22);
+  const h = 23;
+
+  g.save();
+  g.translate(cx, cy);
+  if (angle) g.rotate(angle);
+  rrect(g, -w / 2, -h / 2, w, h, 11.5);
+  g.fillStyle = fill;
+  g.fill();
+  g.strokeStyle = stroke;
+  g.lineWidth = 1.1;
+  g.stroke();
+
+  if (dots !== undefined) {
+    const startX = -(textW + dotsW) / 2;
+    for (let k = 0; k < maxDots; k++) {
+      g.beginPath();
+      g.arc(startX + 3 + k * 7, 0, 2.3, 0, Math.PI * 2);
+      g.fillStyle = k < dots ? dotColor : "rgba(255, 240, 206, 0.2)";
+      g.fill();
+    }
+    g.font = font;
+    g.fillStyle = color;
+    g.textAlign = "left";
+    g.textBaseline = "middle";
+    g.fillText(text, startX + dotsW, 0.5);
+  } else {
+    g.font = font;
+    g.fillStyle = color;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(text, 0, 0.5);
+  }
+  g.restore();
+}

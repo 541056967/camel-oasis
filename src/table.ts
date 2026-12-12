@@ -1,6 +1,7 @@
 import type { CardLayer } from "./card-layer";
 import { cards } from "./cards";
 import { smooth } from "./demo";
+import { drawHintRibbon, drawTitleBanner } from "./prompts";
 import { colors, legal, Color } from "./rules/index";
 import type { Race, Label, Button } from "./race";
 import { camelInks as inks, camelNames as titles } from "./theme";
@@ -85,7 +86,12 @@ export function table(
     const m = r.state.lastMove,
       t = r.time + 1.6;
     backdrop();
-    text("金字塔  ·  " + r.before.dice.length + " 颗骰子", x, y - 161, 22);
+    drawTitleBanner(g, x, y - 165, "金字塔摇骰", {
+      emblem: "pyramid",
+      badge: "余 " + r.before.dice.length + " 颗",
+      badgeColor: "#9c4123",
+      fibre,
+    });
     const shake = Math.sin(t * 39) * Math.sin(Math.PI * Math.min(1, t / 0.65));
     g.save();
     g.translate(x - 45 + shake * 8, y + 56);
@@ -143,24 +149,48 @@ export function table(
     shape(box(49, -57 - open * 47, 47, 48), "#88391f", gold);
     text("◆", 72, -33 - open * 47, 23, gold);
     g.restore();
-    if (t > 0.58) {
-      const a = smooth((t - 0.58) / 0.57);
-      const lift = Math.sin(a * Math.PI);
-      const cx = x + 26 + a * 145,
-        cy = y + 26 - 82 * lift - a * 15,
-        scale = 0.45 + 0.55 * a;
-
-      // 随抛物线高度变化的地面投影
-      g.save();
-      g.translate(cx, y + 52 - a * 6);
-      g.scale(1 - 0.25 * lift, 0.36 * (1 - 0.25 * lift));
-      circle(0, 0, 32 * scale, `rgba(26, 13, 6, ${(0.42 - 0.22 * lift).toFixed(2)})`);
-      g.restore();
-
-      // 3D 折纸立方体骰子（真实三轴翻滚 -> 落地定格为清晰三面立体视角，顶面朝上展示真实点数）
-      const rx = -0.66 + (1 - a) * (Math.PI * 2.4),
-        ry = 0.52 + (1 - a) * (Math.PI * 3.1),
-        rz = (1 - a) * 1.4;
+    // 3D 折纸立方体骰子绘制器（大骰子翻滚与下方未投掷实体骰共用）
+    const shade = (hex: string, k: number) => {
+      const n = parseInt(hex.slice(1), 16);
+      const r0 = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * k)));
+      const g0 = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * k)));
+      const b0 = Math.min(255, Math.max(0, Math.round((n & 255) * k)));
+      return `rgb(${r0},${g0},${b0})`;
+    };
+    function drawOrigamiDie(opts: {
+      cx: number;
+      cy: number;
+      size: number;
+      scale?: number;
+      rx: number;
+      ry: number;
+      rz: number;
+      baseHex: string;
+      topPips: number;
+      frontPips: number;
+      sidePips: number;
+      pipCol: string;
+      borderWidth?: number;
+      dashed?: boolean;
+      ghost?: boolean;
+    }) {
+      const {
+        cx,
+        cy,
+        size: S,
+        scale = 1,
+        rx,
+        ry,
+        rz,
+        baseHex,
+        topPips,
+        frontPips,
+        sidePips,
+        pipCol,
+        borderWidth = 1.6,
+        dashed = true,
+        ghost = false,
+      } = opts;
       const cX = Math.cos(rx),
         sX = Math.sin(rx),
         cY = Math.cos(ry),
@@ -174,31 +204,24 @@ export function table(
           z2 = vy * sX + z1 * cX;
         return [x1 * cZ - y2 * sZ, x1 * sZ + y2 * cZ, z2];
       };
-      const project = (vx: number, vy: number, vz: number): [number, number] => {
+      const proj = (vx: number, vy: number, vz: number): [number, number] => {
         const [px, py, pz] = rot(vx, vy, vz);
         const persp = 320 / (320 - pz);
         return [px * persp, py * persp];
       };
-
-      const S = 26;
-      // 6 个面定义：[法线, u轴, v轴, 点数]；顶面(y=-1)在落地时朝上展示本次真实点数
-      const otherA = ((m.steps % 3) + 1) as 1 | 2 | 3,
-        otherB = (((m.steps + 1) % 3) + 1) as 1 | 2 | 3;
       const faces: {
         n: [number, number, number];
         u: [number, number, number];
         v: [number, number, number];
         pips: number;
       }[] = [
-        { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1], pips: m.steps },
-        { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1], pips: m.steps },
-        { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0], pips: otherA },
-        { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0], pips: otherA },
-        { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0], pips: otherB },
-        { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], pips: otherB },
+        { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1], pips: topPips },
+        { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1], pips: topPips },
+        { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0], pips: frontPips },
+        { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0], pips: frontPips },
+        { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0], pips: sidePips },
+        { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], pips: sidePips },
       ];
-
-      // 按旋转后法线 z 过滤背面，并按深度排序
       const visible = faces
         .map((f) => {
           const rn = rot(f.n[0], f.n[1], f.n[2]);
@@ -208,28 +231,32 @@ export function table(
         .filter((f) => f.rn[2] > 0.02)
         .sort((p, q) => p.depth - q.depth);
 
-      const baseHex = inks[m.die];
-      const shade = (hex: string, k: number) => {
-        const n = parseInt(hex.slice(1), 16);
-        const r0 = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * k)));
-        const g0 = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * k)));
-        const b0 = Math.min(255, Math.max(0, Math.round((n & 255) * k)));
-        return `rgb(${r0},${g0},${b0})`;
-      };
-      const pipCol = m.face === "black" ? "#17100e" : "#fff6db";
-
       g.save();
       g.translate(cx, cy);
       g.scale(scale, scale);
 
       for (const f of visible) {
         const corner = (su: number, sv: number) =>
-          project(
+          proj(
             (f.n[0] + su * f.u[0] + sv * f.v[0]) * S,
             (f.n[1] + su * f.u[1] + sv * f.v[1]) * S,
             (f.n[2] + su * f.u[2] + sv * f.v[2]) * S,
           );
         const pts = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+        if (ghost) {
+          g.save();
+          g.beginPath();
+          pts.forEach(([px, py], idx) => (idx ? g.lineTo(px, py) : g.moveTo(px, py)));
+          g.closePath();
+          g.fillStyle = "rgba(255, 240, 206, 0.07)";
+          g.fill();
+          g.strokeStyle = "rgba(255, 237, 198, 0.34)";
+          g.lineWidth = borderWidth;
+          g.setLineDash([2.5, 2.5]);
+          g.stroke();
+          g.restore();
+          continue;
+        }
         // 光源在左上方，产生明显折纸三面明暗层次
         const light = Math.max(
           0,
@@ -238,7 +265,7 @@ export function table(
         const faceColor = shade(baseHex, 0.62 + 0.56 * light);
 
         // 外层卡纸折边 + 纸面底色
-        shape(pts, faceColor, cream);
+        shape(pts, faceColor, cream, borderWidth);
 
         // 折纸对角压痕（半透明高光三角，强化纸面折感）
         g.save();
@@ -250,22 +277,24 @@ export function table(
         g.fillStyle = "rgba(255, 244, 214, 0.08)";
         g.fill();
 
-        // 内侧压痕虚线框
-        const inset = [
-          corner(-0.82, -0.82),
-          corner(0.82, -0.82),
-          corner(0.82, 0.82),
-          corner(-0.82, 0.82),
-        ];
-        g.beginPath();
-        inset.forEach(([px, py], idx) =>
-          idx ? g.lineTo(px, py) : g.moveTo(px, py),
-        );
-        g.closePath();
-        g.strokeStyle = "rgba(255, 240, 206, 0.36)";
-        g.lineWidth = 1;
-        g.setLineDash([3, 3]);
-        g.stroke();
+        if (dashed) {
+          // 内侧压痕虚线框
+          const inset = [
+            corner(-0.82, -0.82),
+            corner(0.82, -0.82),
+            corner(0.82, 0.82),
+            corner(-0.82, 0.82),
+          ];
+          g.beginPath();
+          inset.forEach(([px, py], idx) =>
+            idx ? g.lineTo(px, py) : g.moveTo(px, py),
+          );
+          g.closePath();
+          g.strokeStyle = "rgba(255, 240, 206, 0.36)";
+          g.lineWidth = 1;
+          g.setLineDash([3, 3]);
+          g.stroke();
+        }
         g.restore();
 
         // 透视投影点数（随面倾斜自然变形为椭圆）
@@ -305,27 +334,87 @@ export function table(
       }
       g.restore();
     }
-    text(
-      t < 1.08
-        ? "摇动中…"
-        : titles[m.die] +
-            "骰  ·  " +
-            m.steps +
-            " 点" +
-            (m.die === "grey"
-              ? m.face === "black"
-                ? "  黑面"
-                : "  白面"
-              : ""),
-      x,
-      y + 127,
-      23,
-      gold,
-    );
+
+    if (t > 0.58) {
+      const a = smooth((t - 0.58) / 0.57);
+      const lift = Math.sin(a * Math.PI);
+      const cx = x + 26 + a * 145,
+        cy = y + 26 - 82 * lift - a * 15,
+        scale = 0.45 + 0.55 * a;
+
+      // 随抛物线高度变化的地面投影
+      g.save();
+      g.translate(cx, y + 52 - a * 6);
+      g.scale(1 - 0.25 * lift, 0.36 * (1 - 0.25 * lift));
+      circle(0, 0, 32 * scale, `rgba(26, 13, 6, ${(0.42 - 0.22 * lift).toFixed(2)})`);
+      g.restore();
+
+      const otherA = ((m.steps % 3) + 1) as 1 | 2 | 3,
+        otherB = (((m.steps + 1) % 3) + 1) as 1 | 2 | 3;
+      drawOrigamiDie({
+        cx,
+        cy,
+        size: 26,
+        scale,
+        rx: -0.66 + (1 - a) * (Math.PI * 2.4),
+        ry: 0.52 + (1 - a) * (Math.PI * 3.1),
+        rz: (1 - a) * 1.4,
+        baseHex: inks[m.die],
+        topPips: m.steps,
+        frontPips: otherA,
+        sidePips: otherB,
+        pipCol: m.face === "black" ? "#17100e" : "#fff6db",
+      });
+    }
+    const revealed = t >= 1.08;
+    const resultText = !revealed
+      ? "金字塔摇动中…"
+      : titles[m.die] +
+        "骰 · " +
+        m.steps +
+        " 点" +
+        (m.die === "grey"
+          ? m.face === "black"
+            ? " · 黑面"
+            : " · 白面"
+          : "");
+    drawHintRibbon(g, x, y + 123, resultText, {
+      icon: revealed ? "die" : "spark",
+      iconColor: revealed ? inks[m.die] : gold,
+      accent: revealed ? "#ffcb68cc" : "#efb54d77",
+      textColor: revealed ? "#fff3cf" : gold,
+      size: revealed ? 18 : 16,
+      minWidth: revealed ? 196 : 168,
+    });
     r.before.dice.forEach((d, i) => {
-      const a = x + (i - (r.before.dice.length - 1) / 2) * 38;
-      circle(a, y + 166, 14, t > 0.65 && d === m.die ? "#ffffff26" : inks[d]);
-      text(t > 0.65 && d === m.die ? "·" : titles[d], a, y + 166, 13);
+      const a = x + (i - (r.before.dice.length - 1) / 2) * 44;
+      const cy = y + 168;
+      const drawn = t > 0.65 && d === m.die;
+      // 实体骰子落地小阴影
+      g.save();
+      g.translate(a, cy + 14);
+      g.scale(1, 0.34);
+      circle(0, 0, drawn ? 11 : 13, drawn ? "rgba(26, 13, 6, 0.18)" : "rgba(26, 13, 6, 0.36)");
+      g.restore();
+      const topPips = ((i % 3) + 1) as 1 | 2 | 3;
+      const frontPips = (((i + 1) % 3) + 1) as 1 | 2 | 3;
+      const sidePips = (((i + 2) % 3) + 1) as 1 | 2 | 3;
+      drawOrigamiDie({
+        cx: a,
+        cy,
+        size: 11.5,
+        rx: -0.64,
+        ry: 0.56 + ((i % 3) - 1) * 0.08,
+        rz: ((i % 2) - 0.5) * 0.06,
+        baseHex: inks[d],
+        topPips,
+        frontPips,
+        sidePips,
+        pipCol: "#fff6db",
+        borderWidth: 1.15,
+        dashed: false,
+        ghost: drawn,
+      });
     });
     return true;
   }
@@ -360,8 +449,13 @@ export function table(
           r.menu = "side";
         });
     }
-    shape(box(x - 162, 15, 324, 48), dark);
-    text("观众牌  ·  点选亮起的赛道格", x, 39, 18);
+    drawTitleBanner(g, x, 38, "放置观众牌", {
+      emblem: "tile",
+      badge: "点选亮格",
+      badgeColor: "#256150",
+      light: true,
+      fibre,
+    });
     pill("取消", x - 50, H - 60, 100, () => (r.menu = "main"));
     return true;
   }
