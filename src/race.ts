@@ -1,3 +1,4 @@
+import { drawTrapLabels } from "./trap-labels";
 import { drawLedger } from "./ledger";
 import { CardLayer, cardDuration } from "./card-layer";
 import { drawCornerButton, drawHintRibbon, drawTitleBanner } from "./prompts";
@@ -93,7 +94,7 @@ export class Race {
   get hudAnimating() {
     if (!this.moving || this.entrance) return false;
     return Boolean(
-      (this.time < 0 && this.state.lastMove) || this.pickup || this.sealing,
+      (this.state.lastMove && (this.time < 0 || this.before.tiles.length > 0)) || this.pickup || this.sealing,
     );
   }
   act(action: Action) {
@@ -522,6 +523,7 @@ export function raceUI(
     drawLedger(g, r, W, H, label, hit, fibre);
     return;
   }
+  drawTrapLabels(g, r, project, L, R, H);
   drawScoreSlip(g, L, r, fibre);
   drawCoinTray(
     g,

@@ -1,4 +1,4 @@
-export const cues = ["shake", "die", "step-a", "step-b", "card", "camel-call", "camel-reply"] as const;
+export const cues = ["tap", "shake", "die", "step-a", "step-b", "card", "camel-call", "camel-reply"] as const;
 export type Cue = (typeof cues)[number];
 
 export type Voice = { play(): void; stop(): void };

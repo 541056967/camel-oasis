@@ -1,3 +1,4 @@
+import { tapFeedback } from "./tap-feedback";
 import {drawLobby, type LobbyPage} from "./lobby";
 import { CardLayer, showingCards } from "./card-layer";
 import { drawCornerButton } from "./prompts";
@@ -50,6 +51,7 @@ export function game(
   panel.position.z = -1;
   hud.add(panel);
   const cards = new CardLayer(surface, hud);
+  const feedback = tapFeedback(surface, hud);
   const backdrop = new T.Mesh(
     panel.geometry,
     new T.ShaderMaterial({
@@ -116,6 +118,7 @@ export function game(
     r = 0,
     tr = r,
   ) {
+    feedback.clear();
     w = width;
     h = height;
     ratio = dpr;
@@ -243,7 +246,7 @@ export function game(
     }
     // 测试用调试按钮（自动跟拍 / 高清 / 性能）暂行隐藏，保留内部状态变量以便后续调试开启
     if (race) {
-      if (!race.moving && race.menu === "main") {
+      if (!race.moving && race.menu === "main" && (!race.remote || race.remote.seat === race.state.turn)) {
         const p = board.pyramidPoint();
         actions.push([
           ((1 + p.x) * w) / 2 - h * 0.08,
@@ -331,6 +334,7 @@ export function game(
     }
     draw();
     cards.update(race?.time ?? 0);
+    feedback.update(now, w, h);
     renderer.render(hud, eye);
     if (race?.menu === "score")
       board.drawPodium(renderer, race.state.settlement!.order, w, h);
@@ -345,27 +349,23 @@ export function game(
       if (value) thaw();
       d.paused = value;
       audio.pauseMusic(value);
-      if (value) audio.stop();
+      if (value) { feedback.clear(); audio.stop(); }
       last = 0;
     },
     tap(x: number, y: number) {
+      if (d.paused || !w || !h) return;
       audio.interact();
-      for (const [poly, fn] of zones)
-        if (inside(poly, x, y)) {
-          zones = [];
-          actions = [];
-          previous = "";
-          fn();
-          return;
-        }
-      for (const [a, b, c, e, fn] of actions)
-        if (x >= a && x <= a + c && y >= b && y <= b + e) {
-          actions = [];
-          zones = [];
-          previous = "";
-          fn();
-          break;
-        }
+      const zone = zones.find(([poly]) => inside(poly, x, y));
+      const fn = zone?.[1] ?? actions.find(([a, b, width, height]) =>
+        x >= a && x <= a + width && y >= b && y <= b + height
+      )?.[4];
+      if (!fn) return;
+      actions = [];
+      zones = [];
+      previous = "";
+      feedback.show(x, y, w, h);
+      audio.play("tap");
+      fn();
     },
   };
 }

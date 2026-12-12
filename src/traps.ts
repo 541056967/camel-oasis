@@ -66,7 +66,6 @@ function foldedSheet(spring: boolean) {
 export function trapModels(
   scene: T.Scene,
   paper: T.Material,
-  surface: () => HTMLCanvasElement,
 ) {
   const sheets = [foldedSheet(false), foldedSheet(true)];
   const baseGeometry = new T.BoxGeometry(1.32, 0.04, 1.01);
@@ -86,7 +85,7 @@ export function trapModels(
     color: "#edb783",
     side: T.DoubleSide,
   });
-  function model(owner: number) {
+  function model() {
     const root = new T.Group();
     scene.add(root);
     const base = new T.Mesh(baseGeometry, baseMaterial);
@@ -100,33 +99,12 @@ export function trapModels(
       root.add(mesh);
       return mesh;
     });
-    const tags = [-1, 1].map((step) => {
-      const canvas = surface();
-      canvas.width = 136;
-      canvas.height = 52;
-      const g = canvas.getContext("2d")!;
-      g.fillStyle = "#fff0c9";
-      g.fillRect(0, 0, 136, 52);
-      g.fillStyle = step > 0 ? "#285d4a" : "#863f2d";
-      g.font = "bold 34px sans-serif";
-      g.textAlign = "center";
-      g.fillText(owner + 1 + "P " + (step > 0 ? "+1" : "−1"), 68, 38);
-      const map = new T.CanvasTexture(canvas);
-      map.colorSpace = T.SRGBColorSpace;
-      const tag = new T.Sprite(
-        new T.SpriteMaterial({ map, depthWrite: false }),
-      );
-      tag.position.set(0.02, 0.29, 0.53);
-      tag.scale.set(0.94, 0.36, 1);
-      root.add(tag);
-      return tag;
-    });
     const scraps = Array.from({ length: 3 }, () => {
       const chip = new T.Mesh(fleckGeometry, fleckMaterial);
       root.add(chip);
       return chip;
     });
-    return { root, floor, sheetsOnBoard, tags, scraps };
+    return { root, floor, sheetsOnBoard, scraps };
   }
   const models: ReturnType<typeof model>[] = [];
   return (
@@ -138,7 +116,7 @@ export function trapModels(
   ) => {
     for (const item of models) if (item) item.root.visible = false;
     for (const tile of tiles) {
-      const item = (models[tile.owner] ??= model(tile.owner));
+      const item = (models[tile.owner] ??= model());
       const spring = tile.step === 1,
         index = Number(spring);
       const t = active?.space === tile.space ? phase : 0;
@@ -150,7 +128,7 @@ export function trapModels(
       const open = placing?.owner === tile.owner ? smooth(unfold) : 1;
       item.root.scale.set(0.92 + 0.08 * open, 1, 0.92 + 0.08 * open);
       item.sheetsOnBoard.forEach((mesh, i) => {
-        mesh.visible = item.tags[i].visible = i === index;
+        mesh.visible = i === index;
         if (!mesh.visible) return;
         const press =
           smooth(t / 0.14) * (1 - smooth((t - 0.14) / (spring ? 0.22 : 0.7)));

@@ -47,7 +47,9 @@ async function start() {
     resize();
     document.body.dataset.loaded = "paper";
     window.addEventListener("resize", resize);
-    canvas.onpointerdown = (e) => app.tap(e.clientX, e.clientY);
+    canvas.onpointerdown = (e) => {
+      if (e.isPrimary && e.button === 0) app.tap(e.clientX, e.clientY);
+    };
     document.onvisibilitychange = () => app.pause(document.hidden);
   } catch (e) {
     document.body.textContent = String(e);

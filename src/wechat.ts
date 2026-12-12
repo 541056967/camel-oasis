@@ -346,8 +346,8 @@ async function start() {
     }
     resize();
     wx.onWindowResize(resize);
-    wx.onTouchStart(({ touches: [p] }) => {
-      if (p) app.tap(p.clientX, p.clientY);
+    wx.onTouchStart(({ touches }) => {
+      if (touches.length === 1) app.tap(touches[0].clientX, touches[0].clientY);
     });
     wx.onHide(() => app.pause(true));
     const invite = (o?: Launch) => {
