@@ -101,8 +101,7 @@ const paper = "#f7e2b5",
   ink = "#40271c",
   honey = "#d79940",
   rust = "#a13d26",
-  pine = "#195c4c",
-  serif = "Georgia, 'Songti SC', 'Noto Serif CJK SC', serif";
+  pine = "#195c4c";
 
 function poly(g: CanvasRenderingContext2D, pts: number[][], fill: string) {
   g.beginPath();
@@ -186,7 +185,7 @@ function star(
 }
 
 // Multi-facet origami camel matching the 3D folded model's creases, cream saddle flap & emblem.
-function drawOrigamiCamel(
+export function drawOrigamiCamel(
   g: CanvasRenderingContext2D,
   pal: { main: string; deep: string; light: string; mark: [number, number][] },
   detailed = true,
@@ -588,23 +587,12 @@ function drawEmbossedValue(
   circle(g, -36, cy, 2, "#efb54d");
   circle(g, 36, cy, 2, "#efb54d");
 
-  // Embossed serif +value typography
   g.save();
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.font = "900 17px " + serif;
-  g.fillStyle = "#dfcaa0";
-  g.fillText("+", -10, cy + 0.5);
-  g.fillStyle = col;
-  g.fillText("+", -10.5, cy - 0.5);
-
-  g.font = "900 26px " + serif;
-  g.fillStyle = "#dfcaa0";
-  g.fillText(String(value), 6, cy + 2);
+  g.font = "bold 21px sans-serif";
   g.fillStyle = deep;
-  g.fillText(String(value), 5.3, cy + 0.8);
-  g.fillStyle = col;
-  g.fillText(String(value), 5, cy - 0.2);
+  g.fillText("+" + value, 0, cy);
   g.restore();
 }
 
@@ -616,7 +604,7 @@ function drawNameplate(
   cy: number,
 ) {
   poly(g, pal.mark.map(([x, y]) => [-31 + 6 * x, cy - 6 * y]), cream);
-  g.font = "bold 18px sans-serif";
+  g.font = "bold 16px sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillStyle = cream;
@@ -1560,60 +1548,58 @@ export function cards(
     return;
   }
   const targetingWinner = r.menu === "winner";
-  const accent = targetingWinner ? rust : pine;
-  drawTitleBanner(g, x, y - 188, "最终预测", {
-    emblem: "seal",
-    light: true,
-    accent,
-    badge: r.displayName(r.state.turn),
-    badgeColor: accent,
-    fibre,
-  });
+
+  // One paper board groups the two destinations and the private hand.
+  g.save();
+  g.translate(x,y);
+  const board = [[-318,-190],[301,-190],[318,-173],[318,151],[-318,151]];
+  g.translate(1,4);
+  path(board,"#8b5b36");
+  g.translate(-1,-4);
+  path(board,"#faeaca");
+  if (fibre) {
+    g.save();
+    g.clip();
+    g.globalAlpha = .15;
+    g.drawImage(fibre,-318,-190,636,341);
+    g.restore();
+  }
+  path([[301,-190],[318,-173],[300,-171]],"#d4ad70");
+  text("最终预测",0,-163,19,ink);
+  for(const side of [-1,1]) rect(side*164-98,-163,196,1,"#bd95598c");
+  g.restore();
+
   for (const [i, side] of (["winner", "loser"] as const).entries()) {
     const count = r.state.bets.filter((b) => b.type === side).length;
-    const a = x + (i - 0.5) * 253,
-      active = r.menu === side;
+    const a = x + (i - .5) * 268, active = r.menu === side;
     const col = i ? pine : rust;
-    // A small stack behind the envelope hints at sealed bets. Only the count
-    // is public, never the animals on those cards.
     for (let k = Math.min(count, 3); k > 0; k--) {
-      sheet(
-        a + (i ? 1 : -1) * k * 3,
-        y - 107 + k * 2,
-        193,
-        96,
-        (i ? 1 : -1) * k * 0.018,
-        "#be915e",
-        () => {},
-      );
+      sheet(a + (i ? 1 : -1) * k * 2,y - 104 + k * 2,239,68,
+        (i ? 1 : -1) * k * .015,"#d9b581",()=>{});
     }
-    sheet(
-      a,
-      y - 107,
-      193,
-      96,
-      0,
-      active ? col : paper,
-      () => {
-        envelope(193, 96, active);
-        seal(-58, 0, active);
-        text((i ? "垫底" : "冠军") + "牌堆", 21, -14, 21, active ? cream : col);
-        text("已密封 " + count + " 张", 21, 16, 15, active ? cream : ink);
-      },
-      () => (r.menu = side),
-    );
+    sheet(a,y-104,239,68,i ? .009 : -.009,active ? col : "#edd6a9",()=>{
+      const fg=active?cream:ink;
+      g.save();
+      g.translate(-78,0);
+      g.rotate(-.095);
+      rect(-22,-14,44,30,"#693b2455");
+      rect(-22,-16,44,30,active?"#f9dfa6":"#fff1cb");
+      path([[-22,-16],[0,4],[22,-16]],"#bf9156");
+      path([[-22,-16],[0,1],[22,-16]],"#fff4d6");
+      dot(0,2,6,col);
+      dot(0,2,3,"#e6bc71");
+      g.restore();
+      text(i?"猜垫底":"猜冠军",1,-8,16,fg);
+      text("已投 "+count+" 张",1,12,13,active?"#ffebc5":"#765940");
+      if(active)path([[72,0],[75,-3],[81,3],[93,-10],[96,-7],[81,9]],cream);
+    },()=>{r.menu=side;});
   }
-  drawHintRibbon(
-    g,
-    x,
-    y - 26,
-    "点选手牌，密封放入" + (targetingWinner ? "冠军" : "垫底") + "牌堆",
-    { icon: "seal", textColor: cream, size: 16 },
-  );
+  text(targetingWinner ? "谁会赢得比赛？" : "谁会排在最后？",x,y-41,16,ink);
+  text("点一张牌投出，终局揭晓",x,y+128,14,"#725437");
   const available = legal(r.state);
   colors.forEach((c, i) => {
     const a = x + (i - 2) * 120,
-      b = y + 69 + 2 * (i - 2) ** 2;
+      b = y + 41 + 1.8 * (i - 2) ** 2;
     const choice = available.find(
       (v) => v.type === r.menu && "color" in v && v.color === c,
     );
@@ -1621,25 +1607,15 @@ export function cards(
     sheet(
       a,
       b,
-      105,
-      142,
-      (i - 2) * 0.034,
-      pal.deep,
+      106,
+      122,
+      (i - 2) * 0.041,
+      pal.main,
       () => {
-        drawNameplate(g, pal, c, -50);
-        drawArchScene(g, pal, 84, 62, -37, 19, 3, 0.97,
-          targetingWinner ? "crown" : "hourglass");
-
-        // Match the chosen envelope and leave spent cards clearly disabled.
-        rect(-46, 29, 92, 34, choice ? cream : "#d5cbb8");
-        if (choice) {
-          rect(-33, 39, 23, 15, accent);
-          path([[-33, 39], [-21.5, 48], [-10, 39]], "#fff1cf66");
-          dot(-21.5, 48, 3, honey);
-          text("密封", 15, 46, 18, accent);
-        } else {
-          text("已使用", 0, 46, 16, pal.deep);
-        }
+        drawArchScene(g, pal, 85, 71, -49, 21, -1, 1.01, "sun");
+        rect(-46,26,92,28,choice ? cream : "#d5cbb8");
+        if(choice) path(pal.mark.map(([u,v])=>[-31+5*u,40-5*v]),pal.deep);
+        text(choice ? names[c]+"骆驼" : "已投出",choice ? 7 : 0,40,16,pal.deep);
       },
       choice ? () => r.act(choice) : undefined,
       undefined,

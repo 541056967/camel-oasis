@@ -36,33 +36,25 @@ function cutPaper(
   g.closePath();
 }
 
+const buttonIcons: Record<string, CornerButtonIcon> = {
+  规则: "book", 新手教学: "book", 规则手册: "book", 记录: "book", 操作记录: "book",
+  上一页: "back", 返回: "back", 返回排名: "back", 返回大厅: "back", 较新: "back",
+  下一页: "next", 下一赛段: "next", 开始比赛: "next", 更早: "next", 跳过入场: "next",
+  关闭: "close", 取消: "close", 退出本局: "close", 读完了: "check", 准备: "check",
+  掷骰叠放: "die", 疯狂骆驼: "reverse", 观众牌: "tile", 赛段预测: "card", 最终预测: "flag",
+  "红骰 2 点": "die", "蓝骰 2 点": "die", "灰骰 · 白 2 点": "die",
+  好友房: "players", 换头像: "players", 查看手牌: "card", 预测揭牌: "card",
+};
+
 export function drawPaperButton(
   g: CanvasRenderingContext2D, text: string, x: number, y: number,
-  width: number, main: boolean,
+  width: number, main = false, fibre?: CanvasImageSource, height = 42,
 ) {
-  g.save();
-  g.translate(x, y);
-  cutPaper(g, 1, 3, width, 42, 5);
-  g.fillStyle = "#30170e88";
-  g.fill();
-  cutPaper(g, 0, 0, width, 42, 5);
-  g.fillStyle = main ? "#a13d26" : "#40271c";
-  g.fill();
-  g.lineWidth = 1.2;
-  g.strokeStyle = main ? "#ffcf76" : "#dfb579";
-  g.stroke();
-  cutPaper(g, 4, 4, width - 8, 34, 3);
-  g.strokeStyle = "#ffdf9952";
-  g.lineWidth = 1;
-  g.stroke();
-  poly(g, [[width - 13, 0], [width, 13], [width - 13, 13]], "#210c0866");
-  poly(g, [[width - 13, 0], [width, 13], [width - 11, 11]], "#ffdc91");
-  g.font = "bold 17px " + uiFont;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillStyle = "#fff4d5";
-  g.fillText(text, width / 2, 21, width - 20);
-  g.restore();
+  const icon = buttonIcons[text] ?? "none";
+  return drawCornerButton(g, x, y, width, height, text, icon, {
+    fibre, active: main, angle: width > 100 ? -0.009 : 0.009,
+    size: /^\d$/.test(text) ? 21 : height === 38 ? 15 : 16,
+  });
 }
 
 function poly(
@@ -505,7 +497,8 @@ export function drawPaperTag(
   g.restore();
 }
 
-export type CornerButtonIcon = "music-on" | "music-off" | "players";
+export type CornerButtonIcon = "music-on" | "music-off" | "players" | "none" | "book" |
+  "back" | "next" | "close" | "check" | "die" | "reverse" | "tile" | "card" | "flag";
 
 /**
  * 右上角纸艺工具卡按钮：与右下角行动卡 / 左下角金币托盘保持同一折纸米纸材质语言。
@@ -521,10 +514,12 @@ export function drawCornerButton(
   opts: {
     angle?: number;
     muted?: boolean;
+    active?: boolean;
+    size?: number;
     fibre?: CanvasImageSource;
   } = {},
 ) {
-  const { angle = 0, muted = false, fibre } = opts;
+  const { angle = 0, muted = false, active = false, size = 14.5, fibre } = opts;
   const cx = x + width / 2;
   const cy = y + height / 2;
   const w = width / 2;
@@ -548,7 +543,7 @@ export function drawCornerButton(
   g.translate(-1.2, -2.2);
 
   // 米色手工卡纸本体（音乐关闭时略沉为暖褐米纸，开启/玩家为明亮羊皮纸）
-  poly(g, outline, muted ? "#e7d3aa" : "#f8e7bd");
+  poly(g, outline, active ? "#ffe1a5" : muted ? "#e7d3aa" : "#f8e7bd");
 
   if (fibre) {
     g.save();
@@ -562,7 +557,7 @@ export function drawCornerButton(
   }
 
   // 内侧细压痕框
-  g.strokeStyle = muted ? "#b08e6477" : "#caa77799";
+  g.strokeStyle = active ? "#bd7041" : muted ? "#b08e6477" : "#caa77799";
   g.lineWidth = 0.95;
   g.strokeRect(-w + 3.5, -h + 3.5, width - 9, height - 7);
 
@@ -574,9 +569,12 @@ export function drawCornerButton(
       [w, -h + fold],
       [w - fold - 1, -h + fold + 1],
     ],
-    muted ? "#b79367" : "#caa777",
+    active ? "#aa4729" : muted ? "#b79367" : "#caa777",
   );
 
+  if (active) {
+    poly(g, [[-w+9,h-5], [w-11,h-6], [w-13,h-3], [-w+10,h-3]], "#ab482c");
+  }
   // 左侧折纸徽标
   const ix = -w + 17;
   g.save();
@@ -624,7 +622,7 @@ export function drawCornerButton(
       ],
       "#ffffff28",
     );
-  } else {
+  } else if (icon === "music-on" || icon === "music-off") {
     // 音符折纸徽标
     const col = icon === "music-on" ? "#a7472b" : "#806652";
     g.beginPath();
@@ -659,15 +657,47 @@ export function drawCornerButton(
       // 音符高光点
       diamond(g, -6.8, -4.2, 2, honey);
     }
+  } else if (icon !== "none") {
+    const rust = "#a44329", teal = "#286452", light = "#fff2ca";
+    if (icon === "book") {
+      poly(g,[[-9,-6],[0,-4],[9,-6],[9,6],[0,8],[-9,6]],teal);
+      poly(g,[[-7,-8],[0,-5],[0,6],[-7,3]],"#bd6838");
+      poly(g,[[0,-5],[7,-8],[7,3],[0,6]],"#e19a53");
+      g.fillStyle = light; g.fillRect(-0.6,-5,1.2,11);
+    } else if (icon === "die") {
+      g.fillStyle = text.startsWith("蓝") ? "#296285" : text.startsWith("灰") ? "#625c65" : rust;
+      g.rotate(-0.16); g.fillRect(-7,-7,14,14);
+      for (const i of [-3,3]) diamond(g,i,i,2.2,light);
+    } else if (icon === "reverse") {
+      for (const dx of [-4, 4]) {
+        poly(g, [[dx+4,-7],[dx-4,0],[dx+4,7],[dx+1,0]], dx < 0 ? teal : rust);
+      }
+    } else if (icon === "flag") {
+      g.fillStyle=teal;g.fillRect(-6,-8,2,17);
+      poly(g,[[-4,-8],[9,-4],[-4,1]],rust);
+    } else if (icon === "card" || icon === "tile") {
+      g.rotate(-0.16);g.fillStyle=teal;g.fillRect(-7,-7,11,14);
+      g.rotate(0.35);g.fillStyle=icon==="tile"?rust:"#bc7834";g.fillRect(-3,-8,11,15);
+      diamond(g,2.5,0,3,light);
+    } else if (icon === "close" || icon === "check") {
+      g.strokeStyle=icon==="close"?rust:teal;g.lineWidth=2.6;g.beginPath();
+      if(icon==="close"){g.moveTo(-5,-5);g.lineTo(5,5);g.moveTo(5,-5);g.lineTo(-5,5);}
+      else {g.moveTo(-7,0);g.lineTo(-2,5);g.lineTo(7,-6);}
+      g.stroke();
+    } else {
+      if(icon!=="next")g.scale(-1,1);
+      poly(g,[[-7,-7],[8,0],[-7,7],[-3,0]],icon==="next"?rust:teal);
+      poly(g,[[-3,0],[8,0],[-7,7]],"#64351c66");
+    }
   }
   g.restore();
 
   // 右侧粗体无衬线文字
-  g.font = "bold 14.5px " + uiFont;
-  g.fillStyle = muted ? "#765a44" : "#402b20";
+  g.font = "bold " + size + "px " + uiFont;
+  g.fillStyle = active ? "#8c321e" : muted ? "#765a44" : "#402b20";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText(text, 10, 0.5);
+  g.fillText(text, icon === "none" ? 0 : 10, 0.5, width - (icon === "none" ? 15 : 39));
 
   g.restore();
 

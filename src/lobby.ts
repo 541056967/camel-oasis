@@ -1,3 +1,4 @@
+import { drawPaperButton } from "./prompts";
 import { drawCamelThumb } from "./cards";
 import type { Hit } from "./table";
 import type { Label, Button } from "./race";
@@ -172,34 +173,9 @@ export function drawLobby(
     primary: boolean,
     fn: () => void,
   ) {
-    const w = width / 2;
-    const edge = [
-      [-w, -23],
-      [w - 12, -23],
-      [w, -11],
-      [w, 23],
-      [-w, 23],
-    ];
-    g.save();
-    g.translate(cx, cy);
-    sheet(edge, primary ? rust : "#ecd4a4", 5);
-    fold(w, -23, 12, primary ? "#ed9a59" : "#bd8647");
-    const fg = primary ? cream : ink;
-    label(title, primary ? -8 : 8, 0, 20, fg, true);
-    g.scale(primary ? 1 : -1, 1);
-    g.translate(w - 20, 0);
-    paper(
-      [
-        [-6, -8],
-        [6, 0],
-        [-6, 8],
-        [-3, 0],
-      ],
-      fg,
-    );
-    g.restore();
+    const edge = drawPaperButton(g, title, cx - width / 2, cy - 23, width, primary, fibre, 46);
     hit(
-      edge.map(([u, v]) => [x + cx + u, y + cy + v]),
+      edge.map(([u, v]) => [x + u, y + v]),
       fn,
     );
   }
@@ -410,7 +386,7 @@ export function drawLobby(
   g.textBaseline = "middle";
   g.lineJoin = "round";
   g.font = "900 61px 'Songti SC', serif";
-  for (const [i, ch] of Array.from("骆驼快跑").entries()) {
+  for (const [i, ch] of Array.from("纸境绿洲").entries()) {
     g.save();
     g.translate((i - 1.5) * 65, [0, -5, 0, -4][i]);
     g.rotate([-0.07, 0.04, -0.035, 0.075][i]);

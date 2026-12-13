@@ -1,3 +1,4 @@
+import { Guide } from "./guide";
 import { tapFeedback } from "./tap-feedback";
 import {drawLobby, type LobbyPage} from "./lobby";
 import { CardLayer, showingCards } from "./card-layer";
@@ -24,6 +25,7 @@ export function game(
   editName?: (current: string) => Promise<string | undefined>,
   profileStore?: ProfileStore,
   recovery?: RecoveryStore,
+  tutorial?: RecoveryStore,
 ) {
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
   if (!gl) throw Error("需要 WebGL 2 才能运行纸艺赛道");
@@ -75,6 +77,9 @@ export function game(
     snapshot?.dispose();
     snapshot = undefined;
   }
+  let guide: Guide | undefined;
+  let learned = false;
+  try { learned = tutorial?.read() === "1"; } catch {}
   let page:LobbyPage="home";
   let race: Race | undefined,
     seats = 4,
@@ -100,6 +105,7 @@ export function game(
     connect,
     (next) => {
       page="home";
+      guide = undefined;
       race = next;
       lobby = !next;
       previous = "";
@@ -145,6 +151,7 @@ export function game(
   function draw() {
     const wallet = race ? coinDisplaySeat(race) : undefined;
     const key = [
+      guide?.page, guide?.choice, learned,
       page,
       seats,
       race?.state.version,
@@ -188,12 +195,14 @@ export function game(
       size: number,
       color: string,
       center = false,
+      maxWidth?: number,
     ) {
       g.font = "bold " + size + "px sans-serif";
       g.textAlign = center ? "center" : "left";
       g.textBaseline = "middle";
       g.fillStyle = color;
-      g.fillText(text, x, y);
+      if (maxWidth) g.fillText(text, x, y, maxWidth);
+      else g.fillText(text, x, y);
     }
     function pill(
       text: string,
@@ -203,13 +212,30 @@ export function game(
       fn: () => void,
       main = false,
     ) {
-      drawPaperButton(g, text, x, y, width, main);
+      drawPaperButton(g, text, x, y, width, main, fibre);
       // Extend the touch area vertically without moving adjacent controls.
       actions.push([x * scale, (y - 5) * scale, width * scale, 52 * scale, fn]);
     }
     const fibre = stock?.map.image as CanvasImageSource | undefined;
     const hitPoly = (points: number[][], fn: () => void) =>
       zones.push([points.map(([px, py]) => [px * scale, py * scale]), fn]);
+    if (guide && race && (race.menu !== "main" || race.moving)) guide = undefined;
+    if (guide) {
+      guide.draw(g,W,H,(L+R)/2,label,pill,(done)=>{
+        guide = undefined;
+        if (done) {
+          learned = true;
+          try { tutorial?.write("1"); } catch {}
+        }
+      },hitPoly,fibre,race?.remote ? "联机计时继续中  " + (race.secondsLeft ?? "…") + " 秒" : undefined);
+      map.needsUpdate = true;
+      return;
+    }
+    if (lobby && !net.active && page === "home") {
+      pill(learned ? "规则手册" : "新手教学", L, net.savedRoom ? 76 : 17, 115, () => {guide = new Guide();}, !learned);
+    } else if (race && !race.entrance && !race.moving && race.menu === "main") {
+      hitPoly(drawCornerButton(g, TR - 284, 17, 84, 38, "规则", "book", { angle: 0.015, fibre }), () => { guide = new Guide(); });
+    }
     if (lobby || !race || (race.menu === "main" && !race.moving)) {
       const musicW = 96;
       const musicX = race ? TR - 190 : TR - musicW;
@@ -357,7 +383,7 @@ export function game(
       previous = "";
     },
     invite(code: string) {
-      if (lobby && !race) net.invite(code);
+      if (lobby && !race) { guide = undefined; previous = ""; net.invite(code); }
     },
     pause(value: boolean) {
       if (value) {

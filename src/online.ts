@@ -280,7 +280,7 @@ export function online(
             x - 211 + (i % 2) * 252,
             y - 76 + Math.floor(i / 2) * 33,
             16,
-            s.ready ? "#245c47" : "#623e29",
+            s.ready ? "#245c47" : "#623e29", false, 206,
           );
         });
         pill(

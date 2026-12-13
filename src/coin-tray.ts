@@ -2,7 +2,7 @@ import { avatar } from "./players";
 import type { Race } from "./race";
 import type { Hit } from "./table";
 
-const serif = "Georgia, 'Songti SC', 'Noto Serif CJK SC', serif";
+const uiFont = "sans-serif";
 const maxVisibleFives = 8;
 
 export function coinStacks(coins: number) {
@@ -119,7 +119,7 @@ function drawStack(
 
       g.translate(cx, cy + 0.4);
       g.scale(1, 0.74);
-      g.font = `bold ${mark === "5" ? 13 : 11}px ${serif}`;
+      g.font = `bold ${mark === "5" ? 13 : 11}px ${uiFont}`;
       g.fillStyle = inkColor;
       g.textAlign = "center";
       g.textBaseline = "middle";
@@ -227,7 +227,7 @@ export function drawCoinTray(
   for (let y = -16; y <= 14; y += 5) g.fillRect(10, y, 1, 2.5);
 
   // Total coin readout
-  g.font = `bold ${coins >= 100 ? 20 : 23}px ${serif}`;
+  g.font = `bold ${coins >= 100 ? 20 : 23}px ${uiFont}`;
   g.fillStyle = "#493523";
   g.textAlign = "center";
   g.textBaseline = "middle";

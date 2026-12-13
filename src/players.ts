@@ -35,18 +35,22 @@ export function avatarUrl(value: unknown): string | undefined {
   return undefined;
 }
 export function nickname(value: unknown) {
-  return typeof value === "string"
-    ? Array.from(
-        value
-          .replace(
-            /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,
-            "",
-          )
-          .trim(),
-      )
-        .slice(0, 6)
-        .join("")
-    : "";
+  if (typeof value !== "string") return "";
+  const clean = value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "").trim();
+  let result = "", width = 0;
+  for (const ch of clean) {
+    width += ch.charCodeAt(0) < 128 ? 1 : 2;
+    if (width > 12) break;
+    result += ch;
+  }
+  return result.trimEnd();
+}
+
+export function syncedName(saved: string | undefined, incoming: unknown) {
+  const name = nickname(incoming);
+  if (!name || name === "微信用户") return saved || "";
+  if (!saved || Array.from(name).slice(0, 6).join("") === saved) return name;
+  return saved;
 }
 export function publicEntry(
   before: Game,

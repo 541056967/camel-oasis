@@ -1,3 +1,4 @@
+import { drawPaperButton } from "./prompts";
 import { drawCamelThumb, drawTicketThumb } from "./cards";
 import { avatar } from "./players";
 import type { Race, Label } from "./race";
@@ -52,23 +53,7 @@ export function drawLedger(
   }
   function tab(x: number, title: string, action: () => void, fill: string) {
     const y = height - 37;
-    const points = [
-      [x - 57, y - 19],
-      [x + 50, y - 19],
-      [x + 57, y - 12],
-      [x + 57, y + 19],
-      [x - 57, y + 19],
-    ];
-    poly(points, fill);
-    poly(
-      [
-        [x + 49, y - 19],
-        [x + 49, y - 11],
-        [x + 57, y - 11],
-      ],
-      "#ffefc27a",
-    );
-    label(title, x, y, 16, fill === cream ? ink : cream, true);
+    const points = drawPaperButton(g, title, x - 57, y - 19, 114, fill === accent, fibre, 38);
     hit(
       points.map(([a, b]) => [left + a, top + b]),
       action,
@@ -169,7 +154,7 @@ export function drawLedger(
       Math.min(15, row * 0.35),
       r.profiles[seat]?.avatarUrl,
     );
-    label(r.displayName(seat), history ? 139 : 69, y, 15, ink);
+    label(r.displayName(seat), history ? 139 : 69, y, 15, ink, false, 98);
     if (history) {
       label(String(entry.leg).padStart(2, "0"), 63, y, 17, teal, true);
       const text = entry.text;

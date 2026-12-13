@@ -39,7 +39,7 @@ test(
     const a = await client(),
       b = await client(),
       c = await client();
-    a.send({ op: "create", profile:{nickname:"绿洲旅客",avatar:3} });
+    a.send({ op: "create", profile:{nickname:"WonderLand",avatar:3} });
     const { code } = await a.next((m) => m.code);
     b.send({ op: "join", code });
     const { token } = await b.next((m) => m.token);
@@ -53,7 +53,7 @@ test(
     );
     a.send({ op: "start" });
     const started = await c.next((m) => m.game);
-    assert.equal(started.seats[0].nickname,"绿洲旅客");
+    assert.equal(started.seats[0].nickname,"WonderLand");
     assert.equal(started.seats[1].avatar,6);
     assert.ok(started.remainingMs > 0 && started.remainingMs <= 90000);
     c.send({ op: "play", version: 0, action: { type: "roll" } });

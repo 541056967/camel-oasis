@@ -1,3 +1,4 @@
+import { drawPaperButton } from "./prompts";
 import type { Button, Label } from "./race";
 import type { Hit } from "./table";
 import { drawCamelThumb } from "./cards";
@@ -113,24 +114,11 @@ export function roomPaper(
   }
   g.restore();
   const button: Button = (title, a, b, w, fn, main) => {
-    const number = /^\d$/.test(title);
-    const primary = title === "加入房间" || title === "开局" || title === "确认加入";
-    const color = number ? cream : primary ? rust : main ? green : "#ebd3a4";
-    slip(a, b, w, 42, color, number ? 5 : 9);
-    if (number) {
-      g.strokeStyle = "#d7b783";
-      g.strokeRect(a + 4, b + 4, w - 8, 34);
-    }
-    label(title, a + w / 2, b + 21, number ? 22 : 16, main ? cream : ink, true);
-    hit(
-      [
-        [a, b],
-        [a + w, b],
-        [a + w, b + 42],
-        [a, b + 42],
-      ],
-      fn,
-    );
+    const edge = drawPaperButton(g, title, a, b, w, main, fibre);
+    // Keep the two keypad rows separate even with expanded touch targets.
+    hit(/^\d$/.test(title) ? [
+      [a,b-4], [a+w,b-4], [a+w,b+45], [a,b+45],
+    ] : edge, fn);
   };
   function modeCard(
     cx: number,

@@ -65,20 +65,21 @@ export function drawScoreSlip(
     font: string,
     color = ink,
     align: CanvasTextAlign = "left",
+    maxWidth = width,
   ) {
     g.font = font;
     g.fillStyle = color;
     g.textAlign = align;
     g.textBaseline = "middle";
-    g.fillText(value, x, y);
+    g.fillText(value, x, y, maxWidth);
   }
-  const serif = "Georgia, 'Songti SC', 'Noto Serif CJK SC', serif";
-  text("赛段", 23, 18, "bold 13px " + serif, "#ffedc8", "center");
+  const uiFont = "sans-serif";
+  text("赛段", 23, 18, "bold 13px " + uiFont, "#ffedc8", "center");
   text(
     String(s.leg).padStart(2, "0"),
     23,
     48,
-    "bold 29px " + serif,
+    "bold 29px " + uiFont,
     "#fff0ce",
     "center",
   );
@@ -99,14 +100,14 @@ export function drawScoreSlip(
     : race.remote?.seat === player
       ? "轮到你"
       : race.displayName(player) + " 行动";
-  text(turn, 81, 18, "bold 16px " + serif);
+  text(turn, 81, 18, "bold 16px " + uiFont, ink, "left", race.secondsLeft === undefined ? 190 : 140);
   const seconds = race.secondsLeft;
   if (seconds !== undefined)
     text(
       seconds + " 秒",
       width - 11,
       18,
-      "bold 13px " + serif,
+      "bold 13px " + uiFont,
       seconds <= 10 ? red : muted,
       "right",
     );

@@ -42,11 +42,11 @@ try {
     await shot(500, "received");
     await tap(width - 210, 490, 100, "tiles");
     await tap(width / 2 + 268, 278, 100, "side");
-    await tap(width / 2 - 120, 270, 100, "placed");
-    await tap(width - 85, 490, 100, "secret");
-    await tap(width / 2 + 65, 400, 100, "private");
-    await tap(width / 2 + 145, 145, 100, "loser");
-    await tap(width / 2 - 250, 350, 100, "bet");
+    await tap(width / 2 - 120, 270, 2000, "placed");
+    await tap(width - 85, 490, 500, "secret");
+    await tap(width / 2 + 65, 380, 500, "private");
+    await tap(width / 2 + 145, 145, 500, "loser");
+    await tap(width / 2 - 250, 320, 100, "bet");
     await shot(750, "sealed");
     if (width === 1170)
       for (let j = 0; j < 7; j++) {

@@ -3,7 +3,6 @@ import { drawLedger } from "./ledger";
 import { CardLayer, cardDuration, remoteCardDuration } from "./card-layer";
 import {
   drawCornerButton,
-  drawHintRibbon,
   drawTitleBanner,
   drawWaitTurnSlip,
 } from "./prompts";
@@ -270,17 +269,8 @@ export type Label = (
   size: number,
   color: string,
   center?: boolean,
+  maxWidth?: number,
 ) => void;
-function measureNameOffset(g: CanvasRenderingContext2D, name: string) {
-  const full = "请将屏幕交给 " + name;
-  g.font = "bold 22px sans-serif";
-  const measured = g.measureText?.(full)?.width;
-  const w =
-    typeof measured === "number" && Number.isFinite(measured) && measured > 0
-      ? measured
-      : full.length * 20;
-  return w / 2 + 4;
-}
 export function raceUI(
   r: Race,
   g: CanvasRenderingContext2D,
@@ -528,139 +518,34 @@ export function raceUI(
     return;
   }
   if (r.menu === "handoff") {
-    const dark = "#40271c",
-      paper = "#fff1cf",
-      rust = "#a13d26",
-      gold = "#d79940";
-    const poly = (pts: number[][], fill: string) => {
-      g.beginPath();
-      pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
-      g.closePath();
-      g.fillStyle = fill;
-      g.fill();
-    };
-    rect(0, 0, W, H, "#241309c8");
-    const hw = 278,
-      hh = 148,
-      fold = 22;
-    const outline = [
-      [-hw + 12, -hh],
-      [hw - fold, -hh],
-      [hw, -hh + fold],
-      [hw, hh - 10],
-      [hw - 10, hh],
-      [-hw + 10, hh],
-      [-hw, hh - 10],
-      [-hw, -hh + 12],
-    ];
+    rect(0, 0, W, H, "#241309b8");
     g.save();
     g.translate(mid, y);
-    // 底层微倾信纸叠影
-    g.save();
-    g.translate(0, 5);
-    g.rotate(-0.014);
-    g.shadowColor = "#160a04aa";
-    g.shadowBlur = 16;
-    g.shadowOffsetY = 6;
-    poly(outline, "#b27c47");
-    g.restore();
-    // 主折角信封底纸
-    poly(outline, paper);
-    if (fibre) {
-      g.save();
-      g.clip();
-      g.globalAlpha = 0.14;
-      g.drawImage(fibre, -hw, -hh, hw * 2, hh * 2);
-      g.restore();
+    const fold = (points: number[][], color: string) => {
+      g.beginPath();
+      points.forEach(([a,b],i)=>i ? g.lineTo(a,b) : g.moveTo(a,b));
+      g.closePath();
+      g.fillStyle=color;
+      g.fill();
+    };
+    rect(-225,-116,452,254,"#845432");
+    rect(-226,-122,452,254,"#f9e9c6");
+    fold([[-226,-122],[0,-26],[226,-122]],"#ac754342");
+    fold([[-226,-122],[0,-30],[226,-122]],"#ebcd97");
+    fold([[-226,-122],[0,-33],[226,-122]],"#ffedc6");
+    if(fibre){
+      g.globalAlpha=.16;
+      g.drawImage(fibre,-226,-122,452,254);
+      g.globalAlpha=1;
     }
-    // 信封折痕（V 形封盖与底部交叠三角）
-    g.save();
-    g.beginPath();
-    outline.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
-    g.closePath();
-    g.clip();
-    poly([[-hw, hh], [0, 8], [hw, hh]], "#e8cb9244");
-    poly([[-hw, -hh], [0, -14], [hw, -hh]], "#9f6b3a30");
-    poly([[-hw, -hh], [0, -19], [hw, -hh]], "#f9e3b3");
-    g.strokeStyle = "#b47c4077";
-    g.lineWidth = 1.4;
-    g.beginPath();
-    g.moveTo(-hw + 10, -hh + 10);
-    g.lineTo(0, -19);
-    g.lineTo(hw - 16, -hh + 10);
-    g.stroke();
-    g.restore();
-    // 外压线与右上折角
-    g.strokeStyle = "#b47c4077";
-    g.lineWidth = 1;
-    g.strokeRect(-hw + 8, -hh + 8, hw * 2 - 16, hh * 2 - 16);
-    poly([[hw - fold, -hh], [hw, -hh + fold], [hw - fold - 4, -hh + fold + 4]], "#bc8448");
-    poly([[hw - fold, -hh], [hw, -hh + fold], [hw - fold, -hh + fold]], "#efc982");
-
-    // 封口几何火漆印（朱砂蜡印 + 哑金内环 + 几何王冠）
-    const sy = -22;
-    g.save();
-    g.shadowColor = "#3a160c66";
-    g.shadowBlur = 8;
-    g.shadowOffsetY = 3;
-    g.beginPath();
-    g.arc(0, sy, 25, 0, Math.PI * 2);
-    g.fillStyle = rust;
-    g.fill();
-    g.restore();
-    g.beginPath();
-    g.arc(0, sy, 20.5, 0, Math.PI * 2);
-    g.strokeStyle = gold;
-    g.lineWidth = 1.6;
-    g.stroke();
-    g.beginPath();
-    g.arc(0, sy, 17, 0, Math.PI * 2);
-    g.fillStyle = "#8a2f1c";
-    g.fill();
-    // 几何皇冠图形（不依赖特殊字形，避免缺字）
-    poly(
-      [
-        [-9, sy + 6],
-        [-11, sy - 5],
-        [-4.5, sy + 0.5],
-        [0, sy - 8],
-        [4.5, sy + 0.5],
-        [11, sy - 5],
-        [9, sy + 6],
-      ],
-      paper,
-    );
-    poly([[-9, sy + 7.5], [9, sy + 7.5], [8, sy + 10], [-8, sy + 10]], gold);
-
-    // 接手玩家名牌（头像 + 醒目昵称）
+    label("最终预测",0,-91,17,"#71432a",true);
     const targetName = r.displayName(s.turn);
-    avatar(
-      g,
-      -measureNameOffset(g, targetName),
-      28,
-      r.profiles[s.turn]?.avatar ?? s.turn,
-      11,
-      r.profiles[s.turn]?.avatarUrl,
-    );
-    label("请将屏幕交给 " + targetName, 14, 28, 22, dark, true);
+    avatar(g,0,-35,r.profiles[s.turn]?.avatar ?? s.turn,22,r.profiles[s.turn]?.avatarUrl);
+    label("请把手机交给 "+targetName,0,14,19,"#402b20",true,404);
+    label("等其他玩家移开视线，再查看手牌",0,46,15,"#785738",true);
     g.restore();
-
-    drawTitleBanner(g, mid, y - hh + 6, "最终预测 · 交接屏幕", {
-      emblem: "seal",
-      accent: rust,
-      light: true,
-      badge: targetName,
-      badgeColor: rust,
-      fibre,
-    });
-    drawHintRibbon(g, mid, y + 66, "其他玩家请移开视线 · 提交后密封", {
-      icon: "seal",
-      textColor: paper,
-      size: 15,
-      minWidth: 332,
-    });
-    pill("返回", mid - 144, y + 96, 104, go("main"));
-    pill("查看我的牌", mid - 24, y + 96, 168, go("winner"), true);
+    pill("返回", mid - 144, y + 76, 104, go("main"));
+    pill("查看手牌", mid - 24, y + 76, 168, go("winner"), true);
     return;
   }
   if (r.menu === "quit") {

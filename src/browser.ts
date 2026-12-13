@@ -36,12 +36,13 @@ async function start() {
         save: (enabled) => localStorage.setItem("oasis-music", enabled ? "on" : "off"),
       }),
       undefined,
-      async (current) => window.prompt("昵称（最多 6 个字）", current) ?? undefined,
+      async (current) => window.prompt("昵称（最多 6 个汉字或 12 个英文字符）", current) ?? undefined,
       {
         read: () => JSON.parse(localStorage.getItem("oasis-profile") || "null") ?? undefined,
         save: profile => localStorage.setItem("oasis-profile", JSON.stringify(profile)),
       },
       {read:()=>localStorage.getItem("oasis-room") || "",write:value=>localStorage.setItem("oasis-room",value)},
+      {read:()=>localStorage.getItem("oasis-guide-v1") || "",write:value=>localStorage.setItem("oasis-guide-v1",value)},
     );
     setAvatarLoader(() => new Image(), () => app.redraw());
     function resize() {
