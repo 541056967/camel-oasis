@@ -1,7 +1,7 @@
 import { tapFeedback } from "./tap-feedback";
 import {drawLobby, type LobbyPage} from "./lobby";
 import { CardLayer, showingCards } from "./card-layer";
-import { drawCornerButton } from "./prompts";
+import { drawCornerButton, drawPaperButton } from "./prompts";
 import type { ProfileStore } from "./players";
 import type { soundBank } from "./audio";
 import { online, Connect, RecoveryStore } from "./online";
@@ -92,7 +92,8 @@ export function game(
     stats = "",
     left = 0,
     right = 0,
-    topRight = 0;
+    topRight = 0,
+    bottomInset = 0;
   let zones: Array<[number[][], () => void]> = [];
   let actions: Array<[number, number, number, number, () => void]> = [];
   const net = online(
@@ -104,6 +105,8 @@ export function game(
       previous = "";
       actions = [];
       zones = [];
+      cards.reset();
+      board.clearEffects();
     },
     share,
     editName,
@@ -117,14 +120,18 @@ export function game(
     l = 0,
     r = 0,
     tr = r,
+    b = 0,
   ) {
     feedback.clear();
+    cards.reset();
+    board.clearEffects();
     w = width;
     h = height;
     ratio = dpr;
     left = l;
     right = r;
     topRight = Math.max(r, tr);
+    bottomInset = Math.max(0, b);
     renderer.shadowMap.enabled = !low;
     renderer.setPixelRatio(Math.min(low ? 1 : 1.5, dpr, 1600 / w, 960 / h));
     renderer.setSize(w, h, false);
@@ -170,7 +177,8 @@ export function game(
       H = h / scale,
       L = 24 + left / scale,
       R = W - 24 - right / scale,
-      TR = W - 24 - topRight / scale;
+      TR = W - 24 - topRight / scale,
+      B = Math.min(28, bottomInset / scale);
     g.setTransform(ui.width / W, 0, 0, ui.height / H, 0, 0);
     g.clearRect(0, 0, W, H);
     function label(
@@ -195,13 +203,9 @@ export function game(
       fn: () => void,
       main = false,
     ) {
-      g.fillStyle = main ? "#a73a24" : "#402d25";
-      g.beginPath();
-      g.arc(x + 21, y + 21, 21, Math.PI / 2, Math.PI * 1.5);
-      g.arc(x + width - 21, y + 21, 21, -Math.PI / 2, Math.PI / 2);
-      g.fill();
-      label(text, x + width / 2, y + 21, 16, "#fff4d5", true);
-      actions.push([x * scale, y * scale, width * scale, 42 * scale, fn]);
+      drawPaperButton(g, text, x, y, width, main);
+      // Extend the touch area vertically without moving adjacent controls.
+      actions.push([x * scale, (y - 5) * scale, width * scale, 52 * scale, fn]);
     }
     const fibre = stock?.map.image as CanvasImageSource | undefined;
     const hitPoly = (points: number[][], fn: () => void) =>
@@ -240,7 +244,7 @@ export function game(
           lobby=false;
           race=new Race(seats);
           race.startEntrance();
-        },net.show,net.savedRoom,net.restore);
+        },net.show,net.savedRoom,net.restore,B);
       map.needsUpdate=true;
       return;
     }
@@ -270,6 +274,8 @@ export function game(
           race = undefined;
           lobby = true;
           d.reset();
+          cards.reset();
+          board.clearEffects();
         },
         (i, side) => board.project(i, W, H, side),
         (points, fn) =>
@@ -277,6 +283,7 @@ export function game(
         stock?.map.image as CanvasImageSource,
         cards,
         TR,
+        B,
       );
       if (net.status) label(net.status, W / 2, 85, 18, "#962e21", true);
       map.needsUpdate = true;
@@ -303,7 +310,7 @@ export function game(
     const freeze = showingCards(race);
     if (!freeze && snapshot) thaw();
     if (!snapshot) {
-      const zoom = board.update(d, w / h, follow, race, dt);
+      const zoom = board.update(d, w / h, follow, race, dt, low);
       if (low) {
         renderer.clear();
         renderer.render(board.scene, board.camera);
@@ -346,7 +353,11 @@ export function game(
       if (lobby && !race) net.invite(code);
     },
     pause(value: boolean) {
-      if (value) thaw();
+      if (value) {
+        thaw();
+        cards.reset();
+        board.clearEffects();
+      }
       d.paused = value;
       audio.pauseMusic(value);
       if (value) { feedback.clear(); audio.stop(); }

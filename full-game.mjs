@@ -35,9 +35,9 @@ try {
   }
   await page.clock.fastForward(100);
   await tap(235, 450);
-  await tap(575, 350, 6500);
+  await tap(575, 368, 6500);
   await tap(875, 490);
-  await tap(480, 300);
+  await tap(547, 400);
   await tap(230, 350, 850);
   let legs = 0;
   for (let i = 0; i < 180; i++) {
@@ -49,7 +49,7 @@ try {
       continue;
     }
     assert.ok(a.includes("掷骰"), JSON.stringify(a));
-    await tap(480, 490, 5600);
+    await tap(480, 490, 8200);
   }
   console.log("legs", legs, await labels());
   assert.ok((await labels()).includes("再来一局"));
@@ -58,7 +58,7 @@ try {
   assert.ok((await labels()).includes("最终预测揭牌"));
   assert.ok((await labels()).includes("红骆驼"));
   await page.screenshot({ path: "/tmp/oasis-reveal.png" });
-  await tap(480, 440);
+  await tap(480, 466);
   await tap(480, 477, 6500);
   assert.ok(
     (await labels()).includes("01") && (await labels()).includes("赛段"),

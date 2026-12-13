@@ -21,11 +21,34 @@ export const camelInks: Record<Color | "grey", string> = {
 };
 
 export const camelMeshColors: Record<Camel, string> = {
-  blue: "#197dc2",
-  red: "#d94236",
-  green: "#229457",
-  yellow: "#ed9616",
-  purple: "#8751b0",
-  black: "#373341",
-  white: "#fff6da",
+  blue: "#1685dc",
+  red: "#e53832",
+  green: "#139962",
+  yellow: "#ffce13",
+  purple: "#9553c9",
+  black: "#403c51",
+  white: "#f1f7ff",
+};
+
+// Mesh IDs, unlike the race standings, also include the two reverse camels.
+export const camelOrder: Camel[] = [
+  "blue", "red", "green", "yellow", "purple", "black", "white",
+];
+
+// Paper cutouts in saddle coordinates, y pointing up. Each shape is symmetric
+// and can be triangulated from its centre on either side of the animal.
+export const saddleMarks: Record<Camel, [number, number][]> = {
+  blue: [[0, 1], [1, -0.8], [-1, -0.8]],
+  red: [[0, 1], [1, 0], [0, -1], [-1, 0]],
+  green: [
+    [-0.36, 1], [0.36, 1], [0.36, 0.36], [1, 0.36], [1, -0.36], [0.36, -0.36],
+    [0.36, -1], [-0.36, -1], [-0.36, -0.36], [-1, -0.36], [-1, 0.36], [-0.36, 0.36],
+  ],
+  yellow: [
+    [-0.4, 1], [0.4, 1], [1, 0.4], [1, -0.4], [0.4, -1], [-0.4, -1],
+    [-1, -0.4], [-1, 0.4],
+  ],
+  purple: [[-1, 1], [1, 1], [0.25, 0], [1, -1], [-1, -1], [-0.25, 0]],
+  black: [[-1, 0.8], [1, 0.8], [0, -1]],
+  white: [[-1, 0.8], [1, 0.8], [0, -1]],
 };

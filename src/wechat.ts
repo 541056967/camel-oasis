@@ -43,7 +43,7 @@ declare const wx: {
     windowWidth: number;
     windowHeight: number;
     pixelRatio: number;
-    safeArea?: { left: number; right: number };
+    safeArea?: { left: number; right: number; bottom?: number };
   };
   getMenuButtonBoundingClientRect?(): {
     left: number;
@@ -327,6 +327,7 @@ async function start() {
         safeArea: s,
       } = wx.getWindowInfo();
       const safeRight = s ? Math.max(0, w - s.right) : 0;
+      const safeBottom = s?.bottom ? Math.max(0, h - s.bottom) : 0;
       let capsuleRight = 0;
       try {
         const rect = wx.getMenuButtonBoundingClientRect?.();
@@ -342,6 +343,7 @@ async function start() {
         s?.left ?? 0,
         safeRight,
         Math.max(safeRight, capsuleRight),
+        safeBottom,
       );
     }
     resize();

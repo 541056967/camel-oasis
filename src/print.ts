@@ -1,5 +1,16 @@
 import * as T from "three";
 import type { Surface } from "./world";
+// With a fixed viewing direction the back row hides its outer edge.
+// Use the visible seam for both the ink and the floating owner tags.
+export const numberSide = (i: number) => i >= 6 && i <= 10 ? -0.98 : 0.98;
+
+// Each palm has a centre and optional scale. The two by the water
+// stay below the back numbers in the overview.
+export const palms = [
+  [0.78, 0.66], [2.7, -0.64, 0.71], [3.4, 0.02, 0.77],
+  [-7.92, 3.6], [7, -3.7], [-5.2, -4.7], [8.05, 3.4],
+] as const;
+
 export const clusters = [
   [-4.02, 0.48, 1.22, 0],
   [-3.67, -1.21, 1.04, 2],
@@ -21,7 +32,7 @@ export const clusters = [
   [7.6, -2.39, 1.2, 0],
   [7.36, 3.54, 1.7, 0],
   [6.31, 3.52, 1.1, 2],
-  [4.79, 4.24, 1.57, 1],
+  [5.02, 4.48, 1.46, 1],
   [3.38, 4.86, 0.92, 2],
 ];
 function illustration(surface: Surface, kind: number) {

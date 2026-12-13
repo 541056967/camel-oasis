@@ -9,9 +9,9 @@ import { Entrance, entranceDuration } from "./entrance";
 import type { Cue } from "./audio";
 import { footContact } from "./walk";
 import { springLift, trapPhase } from "./traps";
-import { camelInks as inks, camelNames as names } from "./theme";
+import { camelInks as inks, camelNames as names, camelOrder as order } from "./theme";
 import { table, Hit } from "./table";
-import { drawTicketThumb } from "./cards";
+import { drawCamelThumb, drawTicketThumb } from "./cards";
 import {
   Game,
   Action,
@@ -20,17 +20,8 @@ import {
   Camel,
 } from "./rules/index";
 import { smooth } from "./demo";
-import { publicEntry, type Profile, type HistoryEntry } from "./players";
-export { names };
-export const order: Camel[] = [
-  "blue",
-  "red",
-  "green",
-  "yellow",
-  "purple",
-  "black",
-  "white",
-];
+import { avatar, publicEntry, type Profile, type HistoryEntry } from "./players";
+export { names, order };
 export class Race {
   remote?: { seat: number; submit: (a: Action) => void };
   profiles: Partial<Profile>[] = [];
@@ -167,8 +158,9 @@ export class Race {
       const prior = this.time;
       const walking = !!(sound && this.state.lastMove && prior >= 0 && this.before !== this.state);
       const contact = walking ? this.footContact() : 0;
+      // 单帧过长（如切后台恢复后首帧抖动）时限制音画补播，避免连串重复音效
       this.time += dt;
-      if (sound) {
+      if (sound && dt < 0.35) {
         const crossed = (time: number) => prior <= time && this.time > time;
         if ((this.pickup || this.sealing) && crossed(0)) sound("card");
         if (this.state.lastMove && prior < 0) {
@@ -211,10 +203,20 @@ export class Race {
     const tier = m.unit.indexOf(c);
     const depart = smooth(t / 0.35),
       arrive = smooth((t - 0.65) / 0.35);
-    const result = start.map(
-      (v, i) => v + (end[i] - v) * (m.to === start[0] + 1 ? arrive : depart),
-    );
-    if (tier < 0) return [...result, 0];
+    // 离开堆叠时，原下层鞍背稍微滞后于上层抬起再回弹；沙坑让位时原有驼群在目标到达前抬起让出底层
+    const stayingAtStart = tier < 0 && start[0] === m.from - 1;
+    const makingRoomAtPit =
+      tier < 0 && m.tile?.step === -1 && end[0] === m.to - 1 && end[1] > start[1];
+    const stayRate = stayingAtStart
+      ? smooth((t - 0.08) / 0.32)
+      : m.to === start[0] + 1
+        ? arrive
+        : depart;
+    const result = start.map((v, i) => v + (end[i] - v) * stayRate);
+    if (tier < 0) {
+      const roomLift = makingRoomAtPit ? 0.14 * Math.sin(Math.PI * arrive) : 0;
+      return [...result, roomLift];
+    }
     result[1] =
       tier + (start[1] - tier) * (1 - depart) + (end[1] - tier) * arrive;
     result[2] = tier > 0 ? 1 : start[2] * (1 - depart) + end[2] * arrive;
@@ -226,13 +228,16 @@ export class Race {
       1 +
       Math.sign(m.landing - m.from) * Math.min(distance, travelled) +
       (m.to - m.landing) * smooth((travelled - distance - 0.14) / 0.86);
-    return [
-      ...result,
-      (m.tile?.step === 1 ? springLift(trapPhase(t, m.steps)) : 0) +
+    const trapLift = m.tile?.step === 1 ? springLift(trapPhase(t, m.steps)) : 0;
+    const pitSink =
+      m.tile?.step === -1
+        ? -0.05 * Math.sin(Math.PI * smooth(trapPhase(t, m.steps) / 0.28))
+        : 0;
+    const stackLift =
       0.13 *
-        ((start[1] > tier ? Math.sin(Math.PI * depart) : 0) +
-          (end[1] > tier ? Math.sin(Math.PI * arrive) : 0)),
-    ];
+      ((start[1] > tier ? Math.sin(Math.PI * depart) : 0) +
+        (end[1] > tier ? Math.sin(Math.PI * arrive) : 0));
+    return [...result, trapLift + pitSink + stackLift];
   }
 }
 export type Button = (
@@ -251,6 +256,16 @@ export type Label = (
   color: string,
   center?: boolean,
 ) => void;
+function measureNameOffset(g: CanvasRenderingContext2D, name: string) {
+  const full = "请将屏幕交给 " + name;
+  g.font = "bold 22px sans-serif";
+  const measured = g.measureText?.(full)?.width;
+  const w =
+    typeof measured === "number" && Number.isFinite(measured) && measured > 0
+      ? measured
+      : full.length * 20;
+  return w / 2 + 4;
+}
 export function raceUI(
   r: Race,
   g: CanvasRenderingContext2D,
@@ -266,13 +281,16 @@ export function raceUI(
   fibre?: CanvasImageSource,
   layer?: CardLayer,
   TR = R,
+  bottomInset = 0,
 ) {
   if (r.entrance) {
     label("骆驼入场", L + 12, 36, 23, "#492b1e");
-    pill("跳过入场", TR - 118, 19, 118, () => { r.entrance = undefined; });
+    pill("跳过入场", TR - 118, 19, 118, () => {
+      r.entrance = undefined;
+    });
     return;
   }
-  if (table(r, g, W, H, label, pill, hit, project, fibre, layer)) return;
+  if (table(r, g, W, H, label, pill, hit, project, fibre, layer, bottomInset)) return;
   const s = r.state,
     mid = W / 2,
     ink = "#492b1e",
@@ -292,243 +310,397 @@ export function raceUI(
       pill("返回", mid - 50, H / 2 + 110, 100, go("main"));
   };
   const y = H / 2;
-  if (r.menu === "score") {
-    const a = s.settlement!;
-    rect(0, 0, W, H, "#23160999");
-    rect(mid - 356, y - 221, 712, 442, cream);
-    g.strokeStyle = "#c69b64";
-    g.lineWidth = 1.3;
-    g.strokeRect(mid - 349, y - 214, 698, 428);
-    const center = (t: string, x: number, b: number, size = 15, c = ink) =>
-      label(t, mid + x, y + b, size, c, true);
-    center(
-      s.finished
-        ? "终局 · " + s.winners.map((i) => r.displayName(i)).join("、") + " 获胜"
-        : "第 " + a.leg + " 赛段结算",
-      0,
-      -189,
-      23,
-    );
+  if (r.menu === "score" || (r.menu === "reveal" && s.finished)) {
+    const a = s.settlement!,
+      reveal = r.menu === "reveal",
+      dark = "#40271c",
+      paper = "#fff1cf",
+      rust = "#a13d26",
+      pine = "#195c4c",
+      gold = "#d79940",
+      edge = reveal ? 318 : 370,
+      half = edge + 17,
+      top = reveal ? -208 : -220,
+      rowTop = reveal ? -85 : -62,
+      lines = reveal ? 7 : s.players.length,
+      spacing = reveal ? 32 : Math.min(60, (214 + Math.min(36, H - 460) - Math.min(18, bottomInset)) / lines),
+      footer = rowTop + spacing * lines + 10,
+      bottom = footer + 57;
+    const text = (v: string, x: number, b: number, size = 17, color = dark) =>
+      label(v, x, b, size, color, true);
+    function poly(points: number[][], fill: string) {
+      g.beginPath();
+      points.forEach(([x,b], i) => i ? g.lineTo(x,b) : g.moveTo(x,b));
+      g.closePath();
+      g.fillStyle = fill;
+      g.fill();
+    }
+    function tag(x: number, b: number, w: number, h: number, fill: string) {
+      const l = x - w / 2, t = b - h / 2;
+      poly([[l,t], [l+w-6,t], [l+w,t+6], [l+w,t+h], [l,t+h]], fill);
+      poly([[l+w-6,t], [l+w,t+6], [l+w-6,t+6]], "#fff1cf77");
+    }
+    function player(i: number, x: number, b: number, maxWidth = 112) {
+      avatar(g, x, b, r.profiles[i]?.avatar ?? i, 10);
+      const name = r.displayName(i);
+      g.font = "bold 17px sans-serif";
+      g.textAlign = "left";
+      g.textBaseline = "middle";
+      g.fillStyle = dark;
+      g.fillText(name, x + 17, b, maxWidth);
+    }
+    function delta(value: number, x: number, b: number) {
+      text(value > 0 ? "+" + value : String(value), x, b, 18,
+        value > 0 ? pine : value < 0 ? rust : "#735840");
+    }
+    function heading(columns: [string, number][]) {
+      rect(-edge, rowTop-28, edge*2, 28, dark);
+      columns.forEach(([name,x]) => text(name, x, rowTop-14, 15, paper));
+    }
+    function stripe(j: number, first = false) {
+      const t = rowTop + spacing*j;
+      if (first || !(j % 2))
+        rect(-edge, t, edge*2, spacing, first ? "#e7a73e55" : "#c9924a24");
+      if (first) rect(-edge, t, 4, spacing, rust);
+      rect(-edge, t+spacing-1, edge*2, 1, "#ab733a42");
+      return t + spacing/2;
+    }
+    g.save();
+    rect(0, 0, W, H, "#241309ac");
+    g.translate(mid, y);
+    const outline = [
+      [-half+12,top], [half-23,top], [half,top+23], [half,bottom-10],
+      [half-10,bottom], [-half+9,bottom], [-half,bottom-9], [-half,top+12],
+    ];
+    g.save();
+    g.shadowColor = "#190c09aa";
+    g.shadowBlur = 15;
+    g.shadowOffsetY = 6;
+    poly(outline.map(([x,b]) => [x+2,b+3]), "#aa7241");
+    g.restore();
+    poly(outline, paper);
+    if (fibre) {
+      g.save();
+      g.clip();
+      g.globalAlpha = 0.15;
+      g.drawImage(fibre, -half, top, half*2, bottom-top);
+      g.restore();
+    }
+    g.strokeStyle = "#b47c4077";
+    g.lineWidth = 1;
+    g.strokeRect(-half+8, top+8, 2*half-16, bottom-top-16);
+    poly([[half-23,top], [half,top+23], [half-27,top+27]], "#bc8448");
+    poly([[half-23,top], [half,top+23], [half-23,top+22]], "#efc982");
+
+    const title = reveal ? "最终预测揭牌"
+      : !s.finished ? "第 " + a.leg + " 赛段结算"
+      : s.winners.length === 1 ? "终局 · " + r.displayName(s.winners[0]) + " 获胜"
+      : "终局 · " + s.winners.length + " 人并列获胜";
+    const ribbon = reveal ? 122 : s.finished ? 178 : 132;
+    for (const side of [-1, 1]) {
+      g.save();
+      g.scale(side, 1);
+      g.translate(ribbon, top + 16);
+      poly([[-18,0], [29,0], [18,14], [29,29], [-18,29]], dark);
+      poly([[-18,29], [0,26], [-18,13]], "#7f5330");
+      g.restore();
+    }
+    rect(-ribbon, top+5, ribbon*2, 36, reveal ? pine : rust);
+    rect(-ribbon, top+39, ribbon*2, 2, gold);
+    text(title, 0, top+23, 22, paper);
+
+    if (reveal) {
+      const pages = Math.max(1, Math.ceil(a.reveals.length / 7));
+      text((r.page+1) + " / " + pages, -249, top+25, 17, pine);
+      [a.order[0], a.order[4]].forEach((c, j) => {
+        const x = j ? 127 : -127;
+        drawCamelThumb(g, c, x-60, -136, 0.72);
+        text((j ? "垫底" : "冠军") + " · " + names[c] + "骆驼", x+26, -137, 18);
+      });
+      heading([["预测", -265], ["玩家", -130], ["所选骆驼", 25], ["结果", 139], ["金币变化", 251]]);
+      if (!a.reveals.length) {
+        rect(-36,-27,72,44, "#d9a459");
+        poly([[-36,-27], [0,1], [36,-27]], "#f3cb89");
+        tag(0, 0, 16, 16, rust);
+        text("本局无人提交最终预测", 0, 48, 19);
+      }
+      a.reveals.slice(r.page * 7, r.page * 7 + 7).forEach((v, j) => {
+        const b = stripe(j);
+        text(v.type === "winner" ? "冠军" : "垫底", -265, b);
+        player(v.owner, -193, b, 132);
+        drawCamelThumb(g, v.color, -6, b+1, 0.44);
+        text(names[v.color] + "骆驼", 47, b);
+        text(v.correct ? "猜中" : "未中", 139, b, 17, v.correct ? pine : rust);
+        delta(v.delta, 251, b);
+      });
+      g.restore();
+      if (r.page > 0) pill("上一页", mid - 270, y + footer, 100, () => r.page--);
+      if (r.page + 1 < pages)
+        pill("下一页", mid + 170, y + footer, 100, () => r.page++);
+      pill("返回排名", mid - 72, y + footer, 144, go("score"), true);
+      return;
+    }
+
+    // Align the paper steps with world.drawPodium's five WebGL models.
     a.order.forEach((c, j) => {
       const x = (j - 2) * 119;
-      rect(mid + x - 44, y - 121, 88, 20, j === 0 ? "#a64927" : "#e8c994");
-      center(
-        j + 1 + "   " + names[c] + "骆驼",
-        x,
-        -111,
-        13,
-        j === 0 ? cream : ink,
-      );
+      poly([[x-49,-119],[x-32,-130],[x+33,-130],[x+49,-119]], j ? "#e5bc80" : gold);
+      tag(x,-107,98,24,j ? "#efcf99" : rust);
+      text((j+1) + "  " + names[c] + "骆驼",x,-107,15,j ? dark : paper);
     });
-    const cols = [
-      -301,
-      -226,
-      s.finished ? -151 : -116,
-      ...(s.finished ? [-83] : []),
-      -10,
-      180,
-    ];
-    rect(mid - 332, y - 91, 664, 26, "#603e2a");
-    [
-      "名次",
-      "玩家",
-      "赛段",
-      ...(s.finished ? ["终局"] : []),
-      "总金币",
-      "本赛段预测牌",
-    ].forEach((v, i) => center(v, cols[i], -78, 14, cream));
-    const rows = s.players
-      .map((p, i) => ({ ...p, i }))
-      .sort((a, b) => b.coins - a.coins);
-    const spacing = Math.min(42, 224 / rows.length);
+    const leg = s.finished ? -137 : -106;
+    heading([["名次",-343], ["玩家",-238], ["赛段",leg], ["总金币",-8], ["本赛段预测牌",199]]);
+    if (s.finished) text("终局", -75, rowTop-14, 15, paper);
+    const rows = s.players.map((p, i) => ({ coins: p.coins, i })).sort((a,b) => b.coins - a.coins);
     let place = 1;
     rows.forEach(({ coins, i }, j) => {
-      if (j && coins !== rows[j - 1].coins) place = j + 1;
-      const b = -64 + (j + 0.5) * spacing;
-      if (j % 2 === 0)
-        rect(mid - 332, y + b - spacing / 2, 664, spacing, "#eed6ab");
-      const delta = (v: number) => (v > 0 ? "+" + v : String(v));
-      [
-        String(place),
-        r.displayName(i),
-        delta(a.legDelta[i]),
-        ...(s.finished ? [delta(a.finalDelta[i])] : []),
-        String(coins),
-      ].forEach((v, k) =>
-        center(
-          v,
-          cols[k],
-          b,
-          16,
-          v.startsWith("+") ? "#25614a" : v.startsWith("-") ? "#a83c2b" : ink,
-        ),
-      );
+      if (j && coins !== rows[j-1].coins) place = j+1;
+      const b = stripe(j, place === 1);
+      if (place === 1) tag(-343,b,28,22,rust);
+      text(String(place), -343, b, 17, place === 1 ? paper : dark);
+      player(i, -303, b, s.finished ? 112 : 140);
+      delta(a.legDelta[i],leg,b);
+      if (s.finished) delta(a.finalDelta[i],-75,b);
+      text(String(coins),-8,b,20,place === 1 ? rust : dark);
+
+      // 展示真实的赛段预测牌缩略样式（与之前版本一致）
       const cards = a.tickets[i];
-      if (!cards.length) center("—", 180, b, 15, "#a28a66");
+      if (!cards.length) text("—", 199, b, 16, "#896440");
       cards.forEach(({ color, value }, k) => {
-        const h = Math.min(38, spacing - 2),
-          cardW = (h * 104) / 153,
-          stepX = Math.min(cardW + 6, 260 / Math.max(1, cards.length)),
-          x = 180 + (k - (cards.length - 1) / 2) * stepX;
+        const h = Math.min(38, Math.max(24, spacing - 2)),
+          cardW = (h * 106) / 158,
+          stepX = Math.min(cardW + 6, 300 / Math.max(1, cards.length)),
+          cx = 199 + (k - (cards.length - 1) / 2) * stepX;
         drawTicketThumb(
           g,
           color,
           value,
-          mid + x,
-          y + b,
+          cx,
+          b,
           h,
           (((k + i) % 3) - 1) * 0.055,
           label,
         );
       });
     });
-    pill("记录",mid+251,y-215,74,()=>{r.page=0;r.historyReturn="score";r.menu="history";});
+    g.restore();
+    pill("记录", mid-355, y-216, 96, () => {
+      r.page = 0;
+      r.historyReturn = "score";
+      r.menu = "history";
+    });
     if (s.finished) {
-      pill("返回大厅", mid - 256, y + 164, 126, exit);
+      pill("返回大厅", mid - 256, y + footer, 126, exit);
       if (!r.remote)
-        pill("再来一局", mid - 78, y + 164, 156, () => r.rematch(), true);
-      pill("预测揭牌", mid + 130, y + 164, 126, () => {
+        pill("再来一局", mid - 78, y + footer, 156, () => r.rematch(), true);
+      pill("预测揭牌", mid + 130, y + footer, 126, () => {
         r.page = 0;
         r.menu = "reveal";
       });
-    } else
-      pill(
-        "下一赛段",
-        mid - 78,
-        y + 164,
-        156,
-        () => {
-          r.menu = "main";
-          r.message = r.displayName(s.turn) + " · 新赛段开始";
-        },
-        true,
-      );
-    return;
-  }
-  if (r.menu === "reveal" && s.finished) {
-    const a = s.settlement!,
-      all = a.reveals,
-      pages = Math.max(1, Math.ceil(all.length / 7));
-    rect(0, 0, W, H, "#231609aa");
-    rect(mid - 310, y - 194, 620, 388, cream);
-    const t = (v: string, x: number, b: number, size = 16, col = ink) =>
-      label(v, mid + x, y + b, size, col, true);
-    t("最终预测揭牌", 0, -162, 24);
-    t(
-      "冠军  " +
-        names[a.order[0]] +
-        "骆驼      ·      垫底  " +
-        names[a.order[4]] +
-        "骆驼",
-      0,
-      -126,
-    );
-    if (!all.length) t("本局无人提交最终预测", 0, 0);
-    all.slice(r.page * 7, r.page * 7 + 7).forEach((v, i) => {
-      const b = -86 + i * 31;
-      rect(mid - 276, y + b - 14, 552, 28, i % 2 ? "#fff0ce" : "#efd6a9");
-      t(v.type === "winner" ? "冠军" : "垫底", -226, b);
-      t(r.displayName(v.owner), -120, b);
-      rect(mid - 52, y + b - 12, 85, 24, inks[v.color]);
-      t(names[v.color] + "骆驼", -10, b, 14, cream);
-      t(v.correct ? "猜中" : "未中", 94, b);
-      t(
-        (v.delta > 0 ? "+" : "") + v.delta + " 金币",
-        207,
-        b,
-        16,
-        v.correct ? "#26644a" : "#a63724",
-      );
-    });
-    if (r.page > 0) pill("上一页", mid - 270, y + 131, 100, () => r.page--);
-    if (r.page + 1 < pages)
-      pill("下一页", mid + 170, y + 131, 100, () => r.page++);
-    pill("返回排名", mid - 72, y + 131, 144, go("score"), true);
+    } else {
+      pill("下一赛段", mid - 78, y + footer, 156, () => {
+        r.menu = "main";
+        r.message = r.displayName(s.turn) + " · 新赛段开始";
+      }, true);
+    }
     return;
   }
   if (r.menu === "handoff") {
-    rect(0, 0, W, H, "#27160fd4");
-    const pw = 548,
-      ph = 276,
-      px = mid - pw / 2,
-      py = y - ph / 2;
+    const dark = "#40271c",
+      paper = "#fff1cf",
+      rust = "#a13d26",
+      gold = "#d79940";
+    const poly = (pts: number[][], fill: string) => {
+      g.beginPath();
+      pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+      g.closePath();
+      g.fillStyle = fill;
+      g.fill();
+    };
+    rect(0, 0, W, H, "#241309c8");
+    const hw = 278,
+      hh = 148,
+      fold = 22;
+    const outline = [
+      [-hw + 12, -hh],
+      [hw - fold, -hh],
+      [hw, -hh + fold],
+      [hw, hh - 10],
+      [hw - 10, hh],
+      [-hw + 10, hh],
+      [-hw, hh - 10],
+      [-hw, -hh + 12],
+    ];
     g.save();
+    g.translate(mid, y);
+    // 底层微倾信纸叠影
+    g.save();
+    g.translate(0, 5);
+    g.rotate(-0.014);
     g.shadowColor = "#160a04aa";
     g.shadowBlur = 16;
     g.shadowOffsetY = 6;
-    rect(px, py, pw, ph, "#f7e7bf");
+    poly(outline, "#b27c47");
     g.restore();
+    // 主折角信封底纸
+    poly(outline, paper);
     if (fibre) {
       g.save();
+      g.clip();
       g.globalAlpha = 0.14;
-      g.drawImage(fibre, px, py, pw, ph);
+      g.drawImage(fibre, -hw, -hh, hw * 2, hh * 2);
       g.restore();
     }
-    g.strokeStyle = "#b88a55";
-    g.lineWidth = 2;
-    g.strokeRect(px + 6, py + 6, pw - 12, ph - 12);
+    // 信封折痕（V 形封盖与底部交叠三角）
     g.save();
-    g.strokeStyle = "#a7794766";
-    g.lineWidth = 1;
-    g.setLineDash([4, 4]);
-    g.strokeRect(px + 12, py + 12, pw - 24, ph - 24);
+    g.beginPath();
+    outline.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+    g.closePath();
+    g.clip();
+    poly([[-hw, hh], [0, 8], [hw, hh]], "#e8cb9244");
+    poly([[-hw, -hh], [0, -14], [hw, -hh]], "#9f6b3a30");
+    poly([[-hw, -hh], [0, -19], [hw, -hh]], "#f9e3b3");
+    g.strokeStyle = "#b47c4077";
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(-hw + 10, -hh + 10);
+    g.lineTo(0, -19);
+    g.lineTo(hw - 16, -hh + 10);
+    g.stroke();
     g.restore();
-    drawTitleBanner(g, mid, py + 18, "请交接屏幕", {
+    // 外压线与右上折角
+    g.strokeStyle = "#b47c4077";
+    g.lineWidth = 1;
+    g.strokeRect(-hw + 8, -hh + 8, hw * 2 - 16, hh * 2 - 16);
+    poly([[hw - fold, -hh], [hw, -hh + fold], [hw - fold - 4, -hh + fold + 4]], "#bc8448");
+    poly([[hw - fold, -hh], [hw, -hh + fold], [hw - fold, -hh + fold]], "#efc982");
+
+    // 封口几何火漆印（朱砂蜡印 + 哑金内环 + 几何王冠）
+    const sy = -22;
+    g.save();
+    g.shadowColor = "#3a160c66";
+    g.shadowBlur = 8;
+    g.shadowOffsetY = 3;
+    g.beginPath();
+    g.arc(0, sy, 25, 0, Math.PI * 2);
+    g.fillStyle = rust;
+    g.fill();
+    g.restore();
+    g.beginPath();
+    g.arc(0, sy, 20.5, 0, Math.PI * 2);
+    g.strokeStyle = gold;
+    g.lineWidth = 1.6;
+    g.stroke();
+    g.beginPath();
+    g.arc(0, sy, 17, 0, Math.PI * 2);
+    g.fillStyle = "#8a2f1c";
+    g.fill();
+    // 几何皇冠图形（不依赖特殊字形，避免缺字）
+    poly(
+      [
+        [-9, sy + 6],
+        [-11, sy - 5],
+        [-4.5, sy + 0.5],
+        [0, sy - 8],
+        [4.5, sy + 0.5],
+        [11, sy - 5],
+        [9, sy + 6],
+      ],
+      paper,
+    );
+    poly([[-9, sy + 7.5], [9, sy + 7.5], [8, sy + 10], [-8, sy + 10]], gold);
+
+    // 接手玩家名牌（头像 + 醒目昵称）
+    const targetName = r.displayName(s.turn);
+    avatar(g, -measureNameOffset(g, targetName), 28, r.profiles[s.turn]?.avatar ?? s.turn, 11);
+    label("请将屏幕交给 " + targetName, 14, 28, 22, dark, true);
+    g.restore();
+
+    drawTitleBanner(g, mid, y - hh + 6, "最终预测 · 交接屏幕", {
       emblem: "seal",
-      accent: "#59507b",
-      badge: r.displayName(s.turn),
-      badgeColor: "#9c4123",
+      accent: rust,
+      light: true,
+      badge: targetName,
+      badgeColor: rust,
       fibre,
     });
-    // 顶部密信火漆小插画
-    g.save();
-    g.translate(mid, y - 48);
-    g.fillStyle = "#59507b";
-    g.fillRect(-34, -20, 68, 42);
-    g.fillStyle = "#7a6d9d";
-    g.beginPath();
-    g.moveTo(-34, -20);
-    g.lineTo(0, 4);
-    g.lineTo(34, -20);
-    g.closePath();
-    g.fill();
-    g.strokeStyle = "#f7e2b5aa";
-    g.lineWidth = 1.2;
-    g.stroke();
-    g.beginPath();
-    g.arc(0, 3, 11, 0, Math.PI * 2);
-    g.fillStyle = "#b83f26";
-    g.fill();
-    g.strokeStyle = "#efb54d";
-    g.lineWidth = 1.2;
-    g.stroke();
-    label("♛", 0, 3.5, 11, "#ffe39a", true);
-    g.restore();
-    drawHintRibbon(g, mid, y + 6, "请其他玩家移开视线 · 提交后自动火漆加密", {
+    drawHintRibbon(g, mid, y + 66, "其他玩家请移开视线 · 提交后密封", {
       icon: "seal",
-      size: 14,
-      minWidth: 372,
+      textColor: paper,
+      size: 15,
+      minWidth: 332,
     });
-    pill("返回", mid - 144, y + 58, 104, go("main"));
-    pill("查看我的牌", mid - 24, y + 58, 168, go("winner"), true);
+    pill("返回", mid - 144, y + 96, 104, go("main"));
+    pill("查看我的牌", mid - 24, y + 96, 168, go("winner"), true);
     return;
   }
   if (r.menu === "quit") {
-    panel("结束本局？");
-    label("返回大厅后不会保留本局进度。", mid, y - 40, 17, ink, true);
-    pill("结束并返回大厅", mid - 95, y + 10, 190, exit, true);
+    const dark = "#40271c",
+      paper = "#fff1cf",
+      rust = "#a13d26";
+    const poly = (pts: number[][], fill: string) => {
+      g.beginPath();
+      pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+      g.closePath();
+      g.fillStyle = fill;
+      g.fill();
+    };
+    rect(0, 0, W, H, "#241309c2");
+    const hw = 240,
+      hh = 114,
+      fold = 18;
+    const outline = [
+      [-hw + 10, -hh],
+      [hw - fold, -hh],
+      [hw, -hh + fold],
+      [hw, hh - 10],
+      [hw - 10, hh],
+      [-hw + 10, hh],
+      [-hw, hh - 10],
+      [-hw, -hh + 10],
+    ];
+    g.save();
+    g.translate(mid, y);
+    g.save();
+    g.shadowColor = "#160a04aa";
+    g.shadowBlur = 14;
+    g.shadowOffsetY = 5;
+    poly(outline.map(([a, b]) => [a + 2, b + 3]), "#aa7241");
+    g.restore();
+    poly(outline, paper);
+    if (fibre) {
+      g.save();
+      g.clip();
+      g.globalAlpha = 0.14;
+      g.drawImage(fibre, -hw, -hh, hw * 2, hh * 2);
+      g.restore();
+    }
+    g.strokeStyle = "#b47c4077";
+    g.lineWidth = 1;
+    g.strokeRect(-hw + 8, -hh + 8, hw * 2 - 16, hh * 2 - 16);
+    poly([[hw - fold, -hh], [hw, -hh + fold], [hw - fold - 4, -hh + fold + 4]], "#bc8448");
+    poly([[hw - fold, -hh], [hw, -hh + fold], [hw - fold, -hh + fold]], "#efc982");
+    label("返回大厅后不会保留本局进度", 0, -14, 18, dark, true);
+    g.restore();
+    drawTitleBanner(g, mid, y - hh + 6, "结束本局？", {
+      accent: rust,
+      light: true,
+      fibre,
+    });
+    pill("取消", mid - 150, y + 36, 108, go("main"));
+    pill("结束并返回大厅", mid - 24, y + 36, 174, exit, true);
     return;
   }
   if (r.menu === "history" || r.menu === "players") {
     drawLedger(g, r, W, H, label, hit, fibre);
     return;
   }
-  drawTrapLabels(g, r, project, L, R, H);
+  drawTrapLabels(g, r, project, L, R, H - bottomInset);
   drawScoreSlip(g, L, r, fibre);
   drawCoinTray(
     g,
     L,
-    H,
+    H - bottomInset,
     r,
     r.moving ? undefined : hit,
     r.moving ? undefined : go("players"),
@@ -537,7 +709,7 @@ export function raceUI(
   // A light ink halo keeps the status legible directly over the dunes.
   g.save();
   g.shadowColor = "#fff1d3"; g.shadowBlur = 4;
-  label(r.message, L + 4, H - 78, 14, ink);
+  label(r.message, L + 4, H - bottomInset - 78, 14, ink);
   g.restore();
   if (r.moving) return;
   hit(
@@ -551,14 +723,14 @@ export function raceUI(
     label(
       "等待" + r.displayName(s.turn) + "行动",
       R - 230,
-      H - 40,
+      H - bottomInset - 40,
       16,
       ink,
     );
     return;
   }
   const width = Math.min(119, (R - L - 225) / 4);
-  drawActionCards(g, R, H, width, label, hit, [
+  drawActionCards(g, R, H - bottomInset, width, label, hit, [
     () => r.act({ type: "roll" }),
     go("ticket"),
     go("tile"),

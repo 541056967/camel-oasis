@@ -1,4 +1,5 @@
 import * as T from "three";
+import { camelOrder, saddleMarks } from "./theme";
 export type Point3 = [number, number, number];
 type P = Point3;
 // Keep each facet independent so normals break sharply along the creases.
@@ -43,16 +44,55 @@ export class Paper {
     return g;
   }
 }
+export const camelEyeBase = {
+  pivot: [0.43, 1.07, 0] as const,
+  nodAngle: -0.068, // ~3.9° 轻柔点头
+  eye: [0.543, 1.143, 0.125] as const,
+  glint: [0.552, 1.154, 0.129] as const,
+};
+
+function rotateZAround(pt: P, pivot: readonly [number, number, number], rad: number): P {
+  if (!rad) return pt;
+  const c = Math.cos(rad),
+    s = Math.sin(rad);
+  const dx = pt[0] - pivot[0],
+    dy = pt[1] - pivot[1];
+  return [pivot[0] + dx * c - dy * s, pivot[1] + dx * s + dy * c, pt[2]];
+}
+
 export function camel(
   ink: string,
   id: number,
   seated = 0,
   loaded = 0,
   gait = [0, 0, 0, 0],
+  headNod = 0,
+  tailWag = 0,
 ) {
   const p = new Paper(),
-    cream = "#ffedc7",
-    dark = "#342224";
+    color = camelOrder[id],
+    cream = "#fff3d7",
+    crease = color === "white" ? "#89a1c1"
+      : color === "yellow" ? "#b65f12"
+      : "#" + new T.Color(ink).multiplyScalar(0.52).getHexString();
+  const headRad = headNod * camelEyeBase.nodAngle;
+  const nodPt = (pt: P): P => rotateZAround(pt, camelEyeBase.pivot, headRad);
+  const earRad = headNod * 0.11; // 耳尖轻微前倾摆动
+  const tailRad = tailWag * 0.11; // ~6.3° 尾尖摆动
+  const tailPivot: P = [-0.46, 0.64, 0];
+  const wagPt = (pt: P): P => {
+    const r = rotateZAround(pt, tailPivot, tailRad);
+    return [r[0], r[1], r[2] + tailWag * 0.032];
+  };
+  // Keep the lit facets in the player's colour. The inward folds under the
+  // muzzle, belly and feet carry a darker ink, even when facing the sun.
+  function facets(apex: P, ring: P[], shade: number) {
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      if (i === shade) p.face(apex, a, b, crease);
+      else p.face(apex, a, b, ink, [1, 0.76, 1.14, 0.89][i % 4]);
+    });
+  }
   // The near and far legs splay in opposite directions under the folded belly.
   for (const s of [-1, 1]) {
     for (const x of [-0.39, 0.26]) {
@@ -65,7 +105,7 @@ export function camel(
         (x < 0 ? -0.08 : 0.07) * s * (1 - seated) +
         (x < 0 ? 0.23 : -0.17) * seated;
       const ankle = 0.23 * seated + 0.155 * lift;
-      p.fan(
+      facets(
         [x + 0.064 * swing + 0.046 * lift, 0.32 + 0.035 * lift, 0.2 * s],
         [
           [x - 0.14, 0.55, 0.09 * s],
@@ -78,10 +118,10 @@ export function camel(
             0.15 * s,
           ],
         ],
-        ink,
+        2,
       );
     }
-    p.fan(
+    facets(
       [-0.13, 0.58, 0.28 * s],
       [
         [-0.57, 0.57, 0],
@@ -92,41 +132,42 @@ export function camel(
         [0.25, 0.31, 0.12 * s],
         [-0.35, 0.3, 0.12 * s],
       ],
-      ink,
+      5,
     );
-    p.fan(
-      [0.39, 0.74, 0.135 * s],
+    facets(
+      [0.39, 0.74, 0.15 * s],
       [
         [0.1, 0.48, 0],
-        [0.28, 0.77, 0],
+        [0.255, 0.77, 0],
         [0.39, 1.19, 0],
         [0.54, 1.08, 0],
-        [0.49, 0.61, 0],
+        [0.51, 0.61, 0],
         [0.25, 0.31, 0.12 * s],
       ],
-      ink,
+      4,
     );
-    p.fan(
-      [0.53, 1.12, 0.12 * s],
+    facets(
+      nodPt([0.53, 1.12, 0.12 * s]),
       [
-        [0.36, 1.16, 0],
-        [0.49, 1.26, 0],
-        [0.8, 1.14, 0],
-        [0.74, 1, 0],
-        [0.51, 1.01, 0],
+        nodPt([0.36, 1.16, 0]),
+        nodPt([0.49, 1.26, 0]),
+        nodPt([0.8, 1.14, 0]),
+        nodPt([0.74, 1, 0]),
+        nodPt([0.51, 1.01, 0]),
       ],
-      ink,
+      3,
     );
+    const earBase = nodPt([0.39, 1.14, 0.05 * s]);
+    const earTip = rotateZAround(nodPt([0.305, 1.37, 0.075 * s]), earBase, earRad * s);
     p.face(
-      [0.39, 1.14, 0.05 * s],
-      [0.32, 1.37, 0.065 * s],
-      [0.51, 1.21, 0.06 * s],
-      ink,
-      0.77,
+      earBase,
+      [earTip[0], earTip[1], earTip[2] + headNod * 0.015 * s],
+      nodPt([0.51, 1.21, 0.06 * s]),
+      crease,
     );
   }
-  p.face([-0.46, 0.64, 0], [-0.73, 0.43, 0], [-0.68, 0.24, 0], ink, 0.8);
-  p.face([-0.46, 0.64, 0], [-0.68, 0.24, 0], [-0.59, 0.52, 0.07], ink);
+  p.face(tailPivot, wagPt([-0.73, 0.43, 0]), wagPt([-0.68, 0.24, 0]), crease);
+  p.face(tailPivot, wagPt([-0.68, 0.24, 0]), wagPt([-0.59, 0.52, 0.07]), ink);
   // A pair of reverse folds flattens the hump into a shallow paper cradle.
   for (const s of [-1, 1]) {
     const lip = 0.13 + 0.16 * loaded;
@@ -135,7 +176,7 @@ export function camel(
     const ridge: P = [-0.13, 1.075 - 0.155 * loaded, 0];
     const base: P = [-0.13, 0.73 + 0.18 * loaded, s * (lip + 0.04)];
     p.face(a, ridge, base, cream);
-    p.face(base, ridge, b, "#f3c676");
+    p.face(base, ridge, b, color === "white" ? "#bfd4e5" : "#f3c676");
     p.face(
       a,
       base,
@@ -147,29 +188,28 @@ export function camel(
     p.face(a, [-0.47, 0.68 + 0.26 * loaded, 0], ridge, cream);
     p.face(b, ridge, [0.14, 0.69 + 0.25 * loaded, 0], cream);
   }
-  for (const face of [1, -1]) {
-    // Folded saddle flap, reverse paper and a printed identifying mark.
-    p.face(
-      [-0.36, 0.74, face * 0.225],
-      [0.09, 0.72, face * 0.225],
-      [-0.13, 0.365, face * 0.307],
-      cream,
+  // A shield-shaped saddle cloth sits just outside the belly crease.
+  // Both the cloth and its print share the same slant, with a small depth bias.
+  const mark = saddleMarks[color];
+  const reverse = color === "black" || color === "white";
+  for (const side of [1, -1]) {
+    const point = (x: number, y: number, depth = 0): P => [
+      -0.13 + x, 0.6 + y, side * (0.315 - y * 0.24 + depth),
+    ];
+    const a = point(-0.24, 0.16), b = point(0.24, 0.16);
+    const c = point(0.18, -0.09), d = point(0, -0.225), e = point(-0.18, -0.09);
+    const cloth = reverse ? "#cc3e2b" : cream;
+    p.face(a, b, c, cloth);
+    p.face(c, e, a, cloth);
+    p.face(c, d, e, reverse ? "#9b2d22" : "#efad3b");
+    // Fold the top edge back into the saddle instead of leaving a floating panel.
+    const lip = point(0, 0.19, -0.12);
+    p.face(a, b, lip, crease);
+    const points = mark.map(([x, y]) => point(x * 0.121, y * 0.105 + 0.023, 0.008));
+    const center = point(0, 0.023, 0.008);
+    points.forEach((v, i) =>
+      p.face(center, v, points[(i + 1) % points.length], reverse ? cream : "#302232"),
     );
-    p.face(
-      [-0.32, 0.732, face * 0.23],
-      [0.05, 0.715, face * 0.23],
-      [-0.13, 0.425, face * 0.31],
-      id > 4 ? "#ca3a23" : "#f49c32",
-    );
-    const n = id + 3;
-    for (let i = 0; i < n; i++) {
-      const point = (j: number): P => [
-        -0.13 + 0.064 * Math.sin((j * 2 * Math.PI) / n),
-        0.61 + 0.07 * Math.cos((j * 2 * Math.PI) / n),
-        face * 0.296,
-      ];
-      p.face([-0.13, 0.61, face * 0.296], point(i), point(i + 1), dark);
-    }
   }
   return p.geometry();
 }
@@ -204,11 +244,21 @@ export function pyramid() {
     const a = corner(i),
       b = corner(i + 1),
       mid: P = [(a[0] + b[0]) * 0.518, 0, (a[2] + b[2]) * 0.518];
-    p.face([0, 1, 0], a, mid, "#f5bd69");
-    p.face([0, 1, 0], mid, b, "#e7a654");
-    const cap = (q: P): P => [q[0] * 0.24, 0.767, q[2] * 0.24];
-    p.face([0, 1.01, 0], cap(a), cap(mid), "#fff2ba");
-    p.face([0, 1.01, 0], cap(mid), cap(b), "#ffdb83");
+    // Cut the printed frieze into each face so the bands never z-fight.
+    const at = (q: P, h: number): P => [q[0] * (1 - h), h, q[2] * (1 - h)];
+    for (const [left, right, sun] of [[a, mid, true], [mid, b, false]] as const) {
+      const strip = (bottom: number, top: number, tint: string) => {
+        p.face(at(left, bottom), at(right, bottom), at(left, top), tint);
+        p.face(at(left, top), at(right, bottom), at(right, top), tint);
+      };
+      strip(0, 0.066, sun ? "#ba702f" : "#995022");
+      strip(0.066, 0.088, "#ffedb8");
+      strip(0.088, 0.155, sun ? "#e39938" : "#db7927");
+      strip(0.155, 0.175, "#ffedb8");
+      strip(0.175, 0.755, sun ? "#f8c15c" : "#e69631");
+      strip(0.755, 0.775, "#c77c2c");
+      p.face([0, 1, 0], at(left, 0.775), at(right, 0.775), sun ? "#fff4cb" : "#ffdc82");
+    }
   }
   return p.geometry();
 }
@@ -231,10 +281,10 @@ export function dune() {
     const a = row(i),
       b = row(i + 1);
     for (const [j, ink] of [
-      "#b96837",
-      "#fff2c9",
-      "#f7c478",
-      "#e29d57",
+      "#c98554",
+      "#fff2d6",
+      "#f7d193",
+      "#eab578",
     ].entries()) {
       if (i > 0) p.face(a[j], a[j + 1], b[j], ink);
       if (i < 23) p.face(b[j], a[j + 1], b[j + 1], ink);

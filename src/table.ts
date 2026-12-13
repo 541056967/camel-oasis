@@ -1,6 +1,7 @@
 import type { CardLayer } from "./card-layer";
 import { cards } from "./cards";
 import { smooth } from "./demo";
+import { numberSide } from "./print";
 import { drawHintRibbon, drawTitleBanner } from "./prompts";
 import { colors, legal, Color } from "./rules/index";
 import type { Race, Label, Button } from "./race";
@@ -28,6 +29,7 @@ export function table(
   project: (i: number, side?: number) => Point,
   fibre?: CanvasImageSource,
   layer?: CardLayer,
+  bottomInset = 0,
 ) {
   const x = W / 2,
     y = H / 2,
@@ -92,7 +94,10 @@ export function table(
       badgeColor: "#9c4123",
       fibre,
     });
-    const shake = Math.sin(t * 39) * Math.sin(Math.PI * Math.min(1, t / 0.65));
+    // 抖动先强后弱，并在出骰前自然衰减停稳
+    const shakeEnv =
+      t < 0.65 ? Math.sin(Math.PI * Math.min(1, t / 0.65)) * (1.25 - 0.55 * (t / 0.65)) : 0;
+    const shake = Math.sin(t * 42) * shakeEnv;
     g.save();
     g.translate(x - 45 + shake * 8, y + 56);
     g.rotate(shake * 0.13);
@@ -336,11 +341,13 @@ export function table(
     }
 
     if (t > 0.58) {
-      const a = smooth((t - 0.58) / 0.57);
+      const a = smooth((t - 0.58) / 0.52);
+      const landSettle =
+        t > 1.1 && t < 1.28 ? Math.sin(Math.PI * ((t - 1.1) / 0.18)) : 0;
       const lift = Math.sin(a * Math.PI);
       const cx = x + 26 + a * 145,
-        cy = y + 26 - 82 * lift - a * 15,
-        scale = 0.45 + 0.55 * a;
+        cy = y + 26 - 82 * lift - a * 15 - 5 * landSettle,
+        scale = (0.45 + 0.55 * a) * (1 + 0.03 * landSettle);
 
       // 随抛物线高度变化的地面投影
       g.save();
@@ -423,31 +430,45 @@ export function table(
     r.pickup ||
     r.sealing
   ) {
-    cards(r, g, W, H, label, pill, hit, fibre, layer);
+    cards(r, g, W, H, label, pill, hit, fibre, layer, bottomInset);
     return true;
   }
   if (r.menu === "tile") {
     const options = legal(r.state);
     for (let i = 0; i < 16; i++) {
-      const pts: Point[] = [];
-      for (const side of [1, -1])
-        for (let j = -8; j <= 8; j++)
-          pts.push(project(i + j * 0.059 * side, side));
+      // Leave the numbered seam clear but keep the whole cell tappable.
+      const pts: Point[] = [], inlay: Point[] = [];
+      const rim = numberSide(i);
+      for (const side of [1, -1]) {
+        for (let j = -8; j <= 8; j++) {
+          const t = i + j * 0.059 * side;
+          const point = project(t, side);
+          pts.push(point);
+          inlay.push(side * rim > 0 ? project(t, 0.46 * side) : point);
+        }
+      }
       const ok = options.some((a) => a.type === "tile" && a.space === i + 1);
       shape(
-        pts,
+        inlay,
         ok ? "#fff4a56b" : "#383638bc",
         ok ? "#fff4a7" : "#aaa6a1",
         ok ? 3 : 1,
       );
-      const [a, b] = project(i);
-      circle(a, b, 15, ok ? "#236454" : "#565353");
-      text(String(i + 1), a, b, 16, ok ? "#fff5bd" : "#d2ceca");
-      if (ok)
-        hit(pts, () => {
-          r.space = i + 1;
-          r.menu = "side";
-        });
+      if (!ok) continue;
+      // The rim already carries the number. Mark only valid drop targets
+      // with a folded blank tile, leaving the +/- choice for the next step.
+      const [a, b] = project(i, -0.27 * rim);
+      circle(a, b, 15, "#fff1ce");
+      circle(a, b, 13, "#236454");
+      shape(
+        [[a - 7, b - 7], [a + 1, b - 7], [a + 7, b - 1], [a + 7, b + 7], [a - 7, b + 7]],
+        "#fff1ce",
+      );
+      shape([[a + 1, b - 7], [a + 1, b - 1], [a + 7, b - 1]], "#d78c32");
+      hit(pts, () => {
+        r.space = i + 1;
+        r.menu = "side";
+      });
     }
     drawTitleBanner(g, x, 38, "放置观众牌", {
       emblem: "tile",
@@ -456,7 +477,7 @@ export function table(
       light: true,
       fibre,
     });
-    pill("取消", x - 50, H - 60, 100, () => (r.menu = "main"));
+    pill("取消", x - 50, H - 60 - bottomInset, 100, () => (r.menu = "main"));
     return true;
   }
   return false;

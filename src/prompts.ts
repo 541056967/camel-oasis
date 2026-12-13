@@ -19,26 +19,50 @@ function measure(
   return est;
 }
 
-function rrect(
-  g: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
+function cutPaper(
+  g: CanvasRenderingContext2D, x: number, y: number,
+  w: number, h: number, cut: number,
 ) {
-  const rad = Math.min(r, w / 2, h / 2);
+  const c = Math.min(cut, 5);
   g.beginPath();
-  g.moveTo(x + rad, y);
-  g.lineTo(x + w - rad, y);
-  g.arcTo(x + w, y, x + w, y + rad, rad);
-  g.lineTo(x + w, y + h - rad);
-  g.arcTo(x + w, y + h, x + w - rad, y + h, rad);
-  g.lineTo(x + rad, y + h);
-  g.arcTo(x, y + h, x, y + h - rad, rad);
-  g.lineTo(x, y + rad);
-  g.arcTo(x, y, x + rad, y, rad);
+  g.moveTo(x + c, y);
+  g.lineTo(x + w - c, y);
+  g.lineTo(x + w, y + c);
+  g.lineTo(x + w, y + h - c);
+  g.lineTo(x + w - c, y + h);
+  g.lineTo(x + c, y + h);
+  g.lineTo(x, y + h - c);
+  g.lineTo(x, y + c);
   g.closePath();
+}
+
+export function drawPaperButton(
+  g: CanvasRenderingContext2D, text: string, x: number, y: number,
+  width: number, main: boolean,
+) {
+  g.save();
+  g.translate(x, y);
+  cutPaper(g, 1, 3, width, 42, 5);
+  g.fillStyle = "#30170e88";
+  g.fill();
+  cutPaper(g, 0, 0, width, 42, 5);
+  g.fillStyle = main ? "#a13d26" : "#40271c";
+  g.fill();
+  g.lineWidth = 1.2;
+  g.strokeStyle = main ? "#ffcf76" : "#dfb579";
+  g.stroke();
+  cutPaper(g, 4, 4, width - 8, 34, 3);
+  g.strokeStyle = "#ffdf9952";
+  g.lineWidth = 1;
+  g.stroke();
+  poly(g, [[width - 13, 0], [width, 13], [width - 13, 13]], "#210c0866");
+  poly(g, [[width - 13, 0], [width, 13], [width - 11, 11]], "#ffdc91");
+  g.font = "bold 17px " + uiFont;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillStyle = "#fff4d5";
+  g.fillText(text, width / 2, 21, width - 20);
+  g.restore();
 }
 
 function poly(
@@ -140,14 +164,14 @@ export function drawTitleBanner(
     badgeSide = "right",
     emblem,
     accent = "#a7472b",
-    light = false,
+    light = true,
     fibre,
   } = opts;
 
   const titleFont = "bold 20px " + uiFont;
-  const badgeFont = "bold 13px " + uiFont;
+  const badgeFont = "bold 14px " + uiFont;
   const titleW = measure(g, title, 20, titleFont);
-  const badgeW = badge ? Math.max(54, measure(g, badge, 13, badgeFont) + 22) : 0;
+  const badgeW = badge ? Math.max(54, measure(g, badge, 14, badgeFont) + 22) : 0;
   const emblemW = emblem ? 26 : 0;
   const gap = badge ? 14 : 0;
   const contentW = emblemW + titleW + gap + badgeW;
@@ -230,7 +254,7 @@ export function drawTitleBanner(
   g.strokeStyle = light ? "#a3754477" : "#f7e2b544";
   g.lineWidth = 1;
   g.setLineDash([3.5, 3]);
-  rrect(g, -halfW + 5, -halfH + 4.5, w - 10, h - 9, 4);
+  cutPaper(g, -halfW + 5, -halfH + 4.5, w - 10, h - 9, 4);
   g.stroke();
   g.restore();
 
@@ -243,7 +267,7 @@ export function drawTitleBanner(
     if (!badge) return;
     const bx = cursor;
     g.save();
-    rrect(g, bx, -11.5, badgeW, 23, 11.5);
+    cutPaper(g, bx, -11.5, badgeW, 23, 11.5);
     g.fillStyle = badgeColor;
     g.fill();
     g.strokeStyle = light ? "#f7e2b5cc" : "#ffe09a99";
@@ -390,11 +414,14 @@ export function drawHintRibbon(
       g.fillStyle = honey;
       g.fill();
     } else if (icon === "crown" || icon === "hourglass") {
-      g.font = "bold 13px " + uiFont;
-      g.fillStyle = iconColor;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(icon === "crown" ? "♛" : "◆", ix, 0.5);
+      if (icon === "crown") {
+        poly(g, [[ix - 8, -5], [ix - 4, -1], [ix, -7], [ix + 4, -1],
+          [ix + 8, -5], [ix + 6, 5], [ix - 6, 5]], iconColor);
+        diamond(g, ix, 1, 2.4, "#85391e");
+      } else {
+        poly(g, [[ix - 6, -6], [ix + 6, -6], [ix, 0]], iconColor);
+        poly(g, [[ix - 6, 6], [ix + 6, 6], [ix, 0]], iconColor);
+      }
     } else {
       diamond(g, ix, 0, 4.2, iconColor);
     }
@@ -448,7 +475,7 @@ export function drawPaperTag(
   g.save();
   g.translate(cx, cy);
   if (angle) g.rotate(angle);
-  rrect(g, -w / 2, -h / 2, w, h, 11.5);
+  cutPaper(g, -w / 2, -h / 2, w, h, 11.5);
   g.fillStyle = fill;
   g.fill();
   g.strokeStyle = stroke;
@@ -647,5 +674,8 @@ export function drawCornerButton(
   // 返回旋转后的多边形点击热区
   const c = Math.cos(angle);
   const s = Math.sin(angle);
-  return outline.map(([px, py]) => [cx + px * c - py * s, cy + px * s + py * c]);
+  return outline.map(([px, py]) => {
+    const v = py + 6 * Math.sign(py);
+    return [cx + px * c - v * s, cy + px * s + v * c];
+  });
 }

@@ -21,11 +21,15 @@ export function drawLobby(
   friends: () => void,
   saved: string | undefined,
   resume: () => void,
+  bottomInset = 0,
 ) {
   const x = (left + right) / 2,
     y = height / 2;
-  const ink = "#502f20",
-    cream = "#fff1cd";
+  const ink = "#40271c",
+    cream = "#fff1cf",
+    rust = "#a13d26",
+    pine = "#195c4c",
+    gold = "#d79940";
   function paper(points: number[][], color: string) {
     g.beginPath();
     points.forEach(([u, v], i) => (i ? g.lineTo(u, v) : g.moveTo(u, v)));
@@ -33,93 +37,269 @@ export function drawLobby(
     g.fillStyle = color;
     g.fill();
   }
-  if (page === "local") {
+  function sheet(edge: number[][], color: string, shadow: number) {
     g.save();
-    g.translate(x, y);
-    g.fillStyle = "#29180f88";
-    g.fillRect(-x, -y, g.canvas.width * 2, height);
-    const rust = "#a63f26",
-      gold = "#efba60";
-    function sheet(edge: number[][], color: string, shadow: number) {
-      g.save();
-      g.shadowColor = "#4d260e77";
-      g.shadowBlur = shadow;
-      g.shadowOffsetY = shadow * 0.6;
-      paper(edge, color);
-      if (fibre) {
-        g.clip();
-        g.shadowColor = "transparent";
-        g.globalAlpha = 0.14;
-        const xs = edge.map((p) => p[0]),
-          ys = edge.map((p) => p[1]);
-        const l = Math.min(...xs),
-          t = Math.min(...ys);
-        g.drawImage(fibre, l, t, Math.max(...xs) - l, Math.max(...ys) - t);
-      }
-      g.restore();
+    g.shadowColor = "#4d260e77";
+    g.shadowBlur = shadow;
+    g.shadowOffsetY = shadow * 0.6;
+    paper(edge, color);
+    if (fibre) {
+      g.clip();
+      g.shadowColor = "transparent";
+      g.globalAlpha = 0.14;
+      const xs = edge.map((p) => p[0]),
+        ys = edge.map((p) => p[1]);
+      const l = Math.min(...xs),
+        t = Math.min(...ys);
+      g.drawImage(fibre, l, t, Math.max(...xs) - l, Math.max(...ys) - t);
     }
-    const panel = [
-      [-292, -125],
-      [273, -126],
-      [292, -108],
-      [290, 134],
-      [-290, 135],
-    ];
-    g.save();
-    g.rotate(-0.018);
-    sheet(panel, "#bb834e", 14);
     g.restore();
-    sheet(panel, "#f6e3b9", 6);
+  }
+
+  function fold(u: number, v: number, size: number, color: string) {
     paper(
       [
-        [273, -126],
-        [292, -108],
-        [271, -106],
+        [u - size, v],
+        [u, v + size],
+        [u - size - 3, v + size + 3],
       ],
-      "#c5935a",
+      "#6e391e44",
     );
-    g.strokeStyle = "#b88148";
-    g.lineWidth = 1;
-    g.strokeRect(-281, -115, 562, 239);
+    paper(
+      [
+        [u - size, v],
+        [u, v + size],
+        [u - size, v + size],
+      ],
+      color,
+    );
+  }
+
+  // Fold the ends behind the printed face, keeping the type flat and clear.
+  function ribbon(title: string, cy: number, large = false) {
+    const w = large ? 158 : 102,
+      h = large ? 39 : 24,
+      tail = large ? 42 : 35;
+    g.save();
+    g.translate(0, cy);
     for (const side of [-1, 1]) {
       g.save();
       g.scale(side, 1);
+      g.translate(w, 0);
       paper(
         [
-          [82, -137],
-          [145, -137],
-          [132, -116],
-          [146, -96],
-          [86, -97],
+          [-16, -h + 11],
+          [tail, -h + 11],
+          [tail - 16, 8],
+          [tail, h + 7],
+          [-16, h + 7],
         ],
-        "#82341f",
+        "#7e2b1a",
       );
       paper(
         [
-          [86, -97],
-          [108, -105],
-          [108, -120],
+          [0, -h + 11],
+          [tail, -h + 11],
+          [tail - 16, 8],
+          [0, h],
         ],
-        "#5b281b",
+        "#b34828",
+      );
+      paper(
+        [
+          [-16, h + 7],
+          [0, h],
+          [0, h - 12],
+          [-16, h - 4],
+        ],
+        "#542116",
       );
       g.restore();
     }
     sheet(
       [
-        [-109, -148],
-        [109, -149],
-        [108, -104],
-        [-108, -103],
+        [-w, -h],
+        [w, -h],
+        [w, h],
+        [-w, h],
       ],
       rust,
-      4,
+      5,
     );
-    label("本地模式", 0, -126, 25, cream, true);
-    label("选择同屏人数", 0, -78, 16, "#794c2b", true);
+    g.fillStyle = "#edb96a";
+    g.fillRect(-w, -h + 3, w * 2, 1);
+    g.fillRect(-w, h - 4, w * 2, 1);
     for (const side of [-1, 1]) {
-      g.fillStyle = "#b88047";
+      const u = side * (w - 15);
+      paper(
+        [
+          [u - 6, 0],
+          [u, -6],
+          [u + 6, 0],
+          [u, 6],
+        ],
+        gold,
+      );
+      paper(
+        [
+          [u, 0],
+          [u, -6],
+          [u + 6, 0],
+        ],
+        cream,
+      );
+    }
+    if (large) {
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = "900 57px 'Songti SC', serif";
+      for (const [i, ch] of Array.from(title).entries()) {
+        const u = (i - 1.5) * 62;
+        g.fillStyle = "#612518";
+        g.fillText(ch, u, 3);
+        g.fillStyle = cream;
+        g.fillText(ch, u, 0);
+      }
+    } else label(title, 0, 0, 26, cream, true);
+    g.restore();
+  }
+
+  function action(
+    cx: number,
+    cy: number,
+    width: number,
+    title: string,
+    primary: boolean,
+    fn: () => void,
+  ) {
+    const w = width / 2;
+    const edge = [
+      [-w, -23],
+      [w - 12, -23],
+      [w, -11],
+      [w, 23],
+      [-w, 23],
+    ];
+    g.save();
+    g.translate(cx, cy);
+    sheet(edge, primary ? rust : "#ecd4a4", 5);
+    fold(w, -23, 12, primary ? "#ed9a59" : "#bd8647");
+    const fg = primary ? cream : ink;
+    label(title, primary ? -8 : 8, 0, 20, fg, true);
+    g.scale(primary ? 1 : -1, 1);
+    g.translate(w - 20, 0);
+    paper(
+      [
+        [-6, -8],
+        [6, 0],
+        [-6, 8],
+        [-3, 0],
+      ],
+      fg,
+    );
+    g.restore();
+    hit(
+      edge.map(([u, v]) => [x + cx + u, y + cy + v]),
+      fn,
+    );
+  }
+
+  if (page !== "home") {
+    const local = page === "local";
+    const w = local ? 292 : 260,
+      h = local ? 133 : 116;
+    const edge = [
+      [-w, -h],
+      [w - 20, -h],
+      [w, -h + 20],
+      [w, h],
+      [-w, h],
+    ];
+    g.save();
+    g.translate(x, y);
+    g.fillStyle = "#29180f88";
+    g.fillRect(-x, -y, g.canvas.width * 2, height);
+    g.save();
+    g.translate(0, 4);
+    g.rotate(-0.013);
+    sheet(edge, "#b78149", 13);
+    g.restore();
+    sheet(edge, cream, 5);
+    for (const side of [-1, 1]) {
+      g.save();
+      g.scale(side, 1);
+      paper(
+        [
+          [w, h - 61],
+          [w, h],
+          [w - 116, h],
+        ],
+        "#f1cf94",
+      );
+      paper(
+        [
+          [w, h - 34],
+          [w, h],
+          [w - 77, h],
+        ],
+        "#dfae69",
+      );
+      paper(
+        [
+          [w - 65, h - 21],
+          [w - 21, h - 28],
+          [w, h],
+          [w - 101, h],
+        ],
+        "#f4dba9",
+      );
+      g.restore();
+    }
+    g.strokeStyle = "#c28b4b";
+    g.lineWidth = 1;
+    g.strokeRect(-w + 10, -h + 10, w * 2 - 20, h * 2 - 20);
+    fold(w, -h, 20, "#d6a565");
+    ribbon(local ? "本地模式" : "快速匹配", -h + 6);
+    if (!local) {
+      g.fillStyle = "#efb253";
+      g.beginPath();
+      g.arc(0, -46, 22, 0, Math.PI * 2);
+      g.fill();
+      paper(
+        [
+          [-132, -20],
+          [-58, -38],
+          [30, -23],
+          [78, -35],
+          [132, -20],
+        ],
+        "#ecc588",
+      );
+      paper(
+        [
+          [-92, -20],
+          [5, -34],
+          [90, -20],
+        ],
+        "#d69a50",
+      );
+      for (const side of [-1, 1]) {
+        g.save();
+        g.scale(side, 1);
+        drawCamelThumb(g, side === 1 ? "green" : "red", 38, -40, 0.96);
+        g.restore();
+      }
+      label("匹配即将开放，先邀请好友来一局吧", 0, 8, 20, ink, true);
+      action(-89, 63, 146, "返回大厅", false, () => navigate("home"));
+      action(81, 63, 162, "好友房", true, friends);
+      g.restore();
+      return;
+    }
+    label("选择同屏人数", 0, -78, 18, ink, true);
+    for (const side of [-1, 1]) {
+      g.fillStyle = gold;
       g.fillRect(side * 108 - 33, -79, 66, 1);
-      const dx = side * 68;
+      const dx = side * 72;
       paper(
         [
           [dx - 4, -78],
@@ -127,17 +307,10 @@ export function drawLobby(
           [dx + 4, -78],
           [dx, -74],
         ],
-        "#b88047",
+        gold,
       );
     }
-    const colors = [
-      "blue",
-      "red",
-      "green",
-      "purple",
-      "yellow",
-      "blue",
-    ] as const;
+    const colors = ["blue", "red", "green", "purple", "yellow", "blue"] as const;
     for (let i = 0; i < 6; i++) {
       const count = i + 3,
         chosen = count === seats;
@@ -145,7 +318,7 @@ export function drawLobby(
         cy = chosen ? -7 : 1;
       g.save();
       g.translate(cx, cy);
-      g.rotate(chosen ? 0 : [-0.035, 0.02, -0.02, 0.028, -0.018, 0.035][i]);
+
       const edge = [
         [-37, -47],
         [37, -47],
@@ -158,8 +331,8 @@ export function drawLobby(
         [-33, 11],
         [-37, 7],
       ];
-      sheet(edge, chosen ? rust : "#fff4d6", chosen ? 9 : 4);
-      g.strokeStyle = chosen ? gold : "#c59862";
+      sheet(edge, chosen ? pine : "#fff4d6", chosen ? 9 : 4);
+      g.strokeStyle = chosen ? "#f4c779" : "#c59862";
       g.lineWidth = 1;
       g.strokeRect(-33, -43, 66, 86);
       g.save();
@@ -193,13 +366,13 @@ export function drawLobby(
         ],
         "#efc58a",
       );
-      drawCamelThumb(g, colors[i], 0, -10, 0.69);
+      drawCamelThumb(g, colors[i], 0, -10, 0.81);
       g.restore();
-      g.fillStyle = chosen ? gold : "#c59862";
+      g.fillStyle = chosen ? "#f4c779" : "#c59862";
       for (let k = -29; k < 30; k += 5) g.fillRect(k, 11, 3, 1);
-      label(count + " 人", 0, 28, 18, chosen ? cream : ink, true);
+      label(count + " 人", 0, 27, 21, chosen ? cream : ink, true);
       if (chosen) {
-        g.fillStyle = "#285e49";
+        g.fillStyle = pine;
         g.beginPath();
         g.arc(30, -40, 11, 0, 2 * Math.PI);
         g.fill();
@@ -215,107 +388,20 @@ export function drawLobby(
       g.restore();
       hit(
         [
-          [cx - 41, -56],
-          [cx + 41, -56],
+          [cx - 41, -59],
+          [cx + 41, -59],
           [cx + 41, 50],
           [cx - 41, 50],
         ].map(([u, v]) => [x + u, y + v]),
         () => select(count),
       );
     }
-    function action(
-      cx: number,
-      w: number,
-      title: string,
-      primary: boolean,
-      fn: () => void,
-    ) {
-      g.save();
-      g.translate(cx, 87);
-      const h = w / 2;
-      const edge = [
-        [-h, -22],
-        [h - 11, -22],
-        [h, -11],
-        [h, 22],
-        [-h, 22],
-      ];
-      sheet(edge, primary ? rust : "#ead2a3", 4);
-      paper(
-        [
-          [h - 11, -22],
-          [h, -11],
-          [h - 11, -11],
-        ],
-        primary ? "#e28c51" : "#b78c58",
-      );
-      label(title, primary ? -8 : 7, 0, 18, primary ? cream : ink, true);
-      g.save();
-      g.translate(primary ? 61 : -48, 0);
-      g.scale(primary ? 1 : -1, 1);
-      paper(
-        [
-          [-6, -7],
-          [5, 0],
-          [-6, 7],
-          [-3, 0],
-        ],
-        primary ? cream : ink,
-      );
-      g.restore();
-      g.restore();
-      hit(
-        edge.map(([u, v]) => [x + cx + u, y + 87 + v]),
-        fn,
-      );
-    }
-    action(-101, 144, "返回大厅", false, () => navigate("home"));
-    action(84, 176, "开始比赛", true, start);
-    g.restore();
-    return;
-  }
-  if (page !== "home") {
-    g.save();
-    g.translate(x, y);
-    g.fillStyle = "#2d190e77";
-    g.fillRect(-x, -y, g.canvas.width * 2, height);
-    g.shadowColor = "#38200f77";
-    g.shadowBlur = 16;
-    g.shadowOffsetY = 6;
-    paper(
-      [
-        [-274, -111],
-        [256, -112],
-        [274, -94],
-        [272, 110],
-        [-272, 112],
-      ],
-      cream,
-    );
-    g.shadowColor = "transparent";
-    if (fibre) {
-      g.save();
-      g.clip();
-      g.globalAlpha = 0.12;
-      g.drawImage(fibre, -274, -112, 548, 224);
-      g.restore();
-    }
-    paper(
-      [
-        [256, -112],
-        [274, -94],
-        [255, -93],
-      ],
-      "#cca772",
-    );
-    g.restore();
-    label("快速匹配", x, y - 73, 26, ink, true);
-    label("匹配即将开放，先邀请好友来一局吧", x, y - 9, 18, ink, true);
-    pill("返回大厅", x - 162, y + 42, 146, () => navigate("home"));
-    pill("好友房", x, y + 42, 162, friends, true);
-    return;
-  }
 
+    action(-101, 87, 144, "返回大厅", false, () => navigate("home"));
+    action(84, 87, 176, "开始比赛", true, start);
+    g.restore();
+    return;
+  }
   // Layer the title like cut lettering on the sand.
   g.save();
   g.translate(x, 67);
@@ -341,7 +427,7 @@ export function drawLobby(
 
   const spacing = Math.min(220, (right - left) / 3),
     half = spacing / 2 - 9;
-  const baseline = height - 76;
+  const baseline = height - 76 - bottomInset;
   const options = [
     {
       name: "本地模式",
@@ -473,5 +559,8 @@ export function drawLobby(
       open,
     );
   });
-  if (saved) pill("继续 " + saved, left, 18, 154, resume, true);
+  if (saved) {
+    const resumeW = Math.min(154, Math.max(118, x - 204 - left));
+    pill("继续 " + saved, left, 18, resumeW, resume, true);
+  }
 }

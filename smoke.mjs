@@ -44,7 +44,7 @@ try {
     await tap(width / 2 + 268, 278, 100, "side");
     await tap(width / 2 - 120, 270, 100, "placed");
     await tap(width - 85, 490, 100, "secret");
-    await tap(width / 2, 300, 100, "private");
+    await tap(width / 2 + 65, 400, 100, "private");
     await tap(width / 2 + 145, 145, 100, "loser");
     await tap(width / 2 - 250, 350, 100, "bet");
     await shot(750, "sealed");
@@ -150,7 +150,7 @@ try {
       throw Error("invitation failed");
     if (wx.url.startsWith("wss:") && wx.request.login !== "test-login")
       throw Error("login missing");
-    wx.tap({ touches: [{ clientX: 710, clientY: 88 }] });
+    wx.tap({ touches: [{ clientX: 706, clientY: 132 }] });
     if (wx.sent?.query !== "room=123456") throw Error("invalid share payload");
   });
 } finally {

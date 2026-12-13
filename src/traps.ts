@@ -85,6 +85,24 @@ export function trapModels(
     color: "#edb783",
     side: T.DoubleSide,
   });
+  // 弹板回弹一刻的一次性纸边亮线环（不增加模型高度）
+  const ringGeo = new T.BufferGeometry();
+  const ringPts: number[] = [];
+  const rx = 0.72, rz = 0.56, rw = 0.085;
+  const ringCorners: [number, number][] = [
+    [-rx, -rz], [rx, -rz], [rx, rz], [-rx, rz],
+  ];
+  for (let i = 0; i < 4; i++) {
+    const [ax, az] = ringCorners[i];
+    const [bx, bz] = ringCorners[(i + 1) % 4];
+    const iax = ax * (1 - rw / rx), iaz = az * (1 - rw / rz);
+    const ibx = bx * (1 - rw / rx), ibz = bz * (1 - rw / rz);
+    ringPts.push(
+      ax, 0.06, az, bx, 0.06, bz, ibx, 0.06, ibz,
+      ax, 0.06, az, ibx, 0.06, ibz, iax, 0.06, iaz,
+    );
+  }
+  ringGeo.setAttribute("position", new T.Float32BufferAttribute(ringPts, 3));
   function model() {
     const root = new T.Group();
     scene.add(root);
@@ -93,6 +111,17 @@ export function trapModels(
     const floor = new T.Mesh(pitFloor, pitMaterial);
     floor.position.y = 0.027;
     root.add(floor);
+    const flashMat = new T.MeshBasicMaterial({
+      color: "#fff4be",
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: T.DoubleSide,
+    });
+    const flash = new T.Mesh(ringGeo, flashMat);
+    flash.visible = false;
+    flash.renderOrder = 2;
+    root.add(flash);
     const sheetsOnBoard = sheets.map((geo) => {
       const mesh = new T.Mesh(geo, paper);
       mesh.castShadow = mesh.receiveShadow = true;
@@ -104,7 +133,7 @@ export function trapModels(
       root.add(chip);
       return chip;
     });
-    return { root, floor, sheetsOnBoard, scraps };
+    return { root, floor, flash, flashMat, sheetsOnBoard, scraps };
   }
   const models: ReturnType<typeof model>[] = [];
   return (
@@ -113,6 +142,7 @@ export function trapModels(
     phase: number,
     placing?: Tile,
     unfold = 1,
+    allowFlash = true,
   ) => {
     for (const item of models) if (item) item.root.visible = false;
     for (const tile of tiles) {
@@ -127,6 +157,17 @@ export function trapModels(
       item.floor.visible = !spring;
       const open = placing?.owner === tile.owner ? smooth(unfold) : 1;
       item.root.scale.set(0.92 + 0.08 * open, 1, 0.92 + 0.08 * open);
+      // 弹板在回弹瞬间（phase ∈ [0.14, 0.46]）触发一次纸边亮线
+      const flashWave =
+        allowFlash && spring && t > 0.14 && t < 0.46
+          ? Math.sin(Math.PI * ((t - 0.14) / 0.32))
+          : 0;
+      item.flash.visible = flashWave > 0.01;
+      if (item.flash.visible) {
+        const s = 1 + 0.16 * (1 - flashWave);
+        item.flash.scale.set(s, 1, s);
+        item.flashMat.opacity = 0.85 * flashWave;
+      }
       item.sheetsOnBoard.forEach((mesh, i) => {
         mesh.visible = i === index;
         if (!mesh.visible) return;
@@ -136,7 +177,7 @@ export function trapModels(
         mesh.scale.y = 1 + (spring ? 2.4 * springLift(t) : 0);
       });
       item.scraps.forEach((chip, i) => {
-        chip.visible = !spring && t > 0 && t < 0.9;
+        chip.visible = allowFlash && !spring && t > 0 && t < 0.9;
         if (!chip.visible) return;
         const u = t / 0.9,
           angle = i * 2.1 + 0.3;

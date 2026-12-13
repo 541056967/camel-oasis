@@ -11,15 +11,7 @@ import {
 } from "../src/wildlife";
 import { pen } from "../src/entrance";
 
-const palms: [number, number][] = [
-  [0.78, 0.66],
-  [2.7, -0.64],
-  [3.4, 0.02],
-  [-7, 3.6],
-  [7, -3.7],
-  [-5.2, -4.7],
-  [7.7, 3.2],
-];
+import { palms } from "../src/print";
 
 const pyramids: [number, number, number][] = [
   [-2.05, 0.1, 1.9],

@@ -1,10 +1,11 @@
-import { CardLayer, cardProgress } from "./card-layer";
+import { CardLayer, cardDuration, cardProgress } from "./card-layer";
+import { cardPhases } from "./motion";
 import { drawHintRibbon, drawPaperTag, drawTitleBanner } from "./prompts";
 import { colors, Color, legal } from "./rules/index";
 import type { Race, Label, Button } from "./race";
 import type { Hit } from "./table";
 
-import { camelInks as inks, camelNames as names } from "./theme";
+import { camelNames as names, saddleMarks } from "./theme";
 
 const theme: Record<
   Color,
@@ -18,7 +19,7 @@ const theme: Record<
     sun: string;
     duneFar: string;
     duneNear: string;
-    emblemSides: number;
+    mark: [number, number][];
   }
 > = {
   red: {
@@ -31,7 +32,7 @@ const theme: Record<
     sun: "#e89843",
     duneFar: "#d99d66",
     duneNear: "#bd7442",
-    emblemSides: 4,
+    mark: saddleMarks.red,
   },
   blue: {
     main: "#235678",
@@ -43,7 +44,7 @@ const theme: Record<
     sun: "#eab153",
     duneFar: "#cfa56d",
     duneNear: "#b38049",
-    emblemSides: 3,
+    mark: saddleMarks.blue,
   },
   green: {
     main: "#24614e",
@@ -55,19 +56,19 @@ const theme: Record<
     sun: "#ebb455",
     duneFar: "#d2ab6f",
     duneNear: "#b5844a",
-    emblemSides: 5,
+    mark: saddleMarks.green,
   },
   yellow: {
-    main: "#af691b",
-    deep: "#74410d",
-    light: "#dc9942",
+    main: "#a2640a",
+    deep: "#733c0a",
+    light: "#f5c32e",
     skyTop: "#f7dfb3",
     skyMid: "#fbf0d3",
     skyBot: "#e8c488",
     sun: "#e29a3b",
     duneFar: "#d8a665",
     duneNear: "#b97f3f",
-    emblemSides: 6,
+    mark: saddleMarks.yellow,
   },
   purple: {
     main: "#734370",
@@ -79,7 +80,7 @@ const theme: Record<
     sun: "#e7aa52",
     duneFar: "#cfa172",
     duneNear: "#b07c54",
-    emblemSides: 7,
+    mark: saddleMarks.purple,
   },
 };
 
@@ -93,13 +94,14 @@ const mutedTheme = {
   sun: "#c7ba9f",
   duneFar: "#b9ae98",
   duneNear: "#9e927c",
-  emblemSides: 4,
 };
 
 const paper = "#f7e2b5",
-  cream = "#fff3d6",
-  ink = "#43261b",
-  honey = "#efb54d",
+  cream = "#fff1cf",
+  ink = "#40271c",
+  honey = "#d79940",
+  rust = "#a13d26",
+  pine = "#195c4c",
   serif = "Georgia, 'Songti SC', 'Noto Serif CJK SC', serif";
 
 function poly(g: CanvasRenderingContext2D, pts: number[][], fill: string) {
@@ -186,7 +188,7 @@ function star(
 // Multi-facet origami camel matching the 3D folded model's creases, cream saddle flap & emblem.
 function drawOrigamiCamel(
   g: CanvasRenderingContext2D,
-  pal: { main: string; deep: string; light: string; emblemSides: number },
+  pal: { main: string; deep: string; light: string; mark: [number, number][] },
   detailed = true,
 ) {
   // Subtle contact shadow under hooves
@@ -376,34 +378,11 @@ function drawOrigamiCamel(
     pal.light,
   );
 
-  // Origami saddle flap (cream reverse paper + golden inner trim + unique polygon emblem)
-  poly(
-    g,
-    [
-      [-16, -6.5],
-      [6, -6.5],
-      [-5, 6.5],
-    ],
-    cream,
-  );
-  poly(
-    g,
-    [
-      [-13, -5.8],
-      [3.5, -5.8],
-      [-5, 4.2],
-    ],
-    honey,
-  );
-  if (detailed) {
-    const n = pal.emblemSides;
-    const pts: number[][] = [];
-    for (let i = 0; i < n; i++) {
-      const a = (i * Math.PI * 2) / n - Math.PI / 2;
-      pts.push([-5 + Math.cos(a) * 3.1, -1.8 + Math.sin(a) * 3.1]);
-    }
-    poly(g, pts, ink);
-  }
+  // Match the mesh shield. Enlarge its print at score-slip scale.
+  poly(g, [[-17, -8], [7, -8], [4, 2], [-5, 7], [-14, 2]], cream);
+  poly(g, [[-14, 2], [4, 2], [-5, 7]], honey);
+  const size = detailed ? 4.4 : 5.3;
+  poly(g, pal.mark.map(([x, y]) => [-5 + size * x, -3 - size * y]), "#302232");
 
   // Crisp paper eye + highlight glint
   circle(g, 23.5, -21, 1.8, "#291e1a");
@@ -413,7 +392,7 @@ function drawOrigamiCamel(
 // Layered papercut desert vignette framed inside an Arabian pointed arch cutout.
 function drawArchScene(
   g: CanvasRenderingContext2D,
-  pal: (typeof theme)[Color] | typeof mutedTheme,
+  pal: (typeof theme)[Color],
   w: number,
   h: number,
   topY: number,
@@ -606,8 +585,8 @@ function drawEmbossedValue(
   g.restore();
 
   // Decorative side dots
-  circle(g, -36, cy, 2, honey);
-  circle(g, 36, cy, 2, honey);
+  circle(g, -36, cy, 2, "#efb54d");
+  circle(g, 36, cy, 2, "#efb54d");
 
   // Embossed serif +value typography
   g.save();
@@ -627,6 +606,21 @@ function drawEmbossedValue(
   g.fillStyle = col;
   g.fillText(String(value), 5, cy - 0.2);
   g.restore();
+}
+
+// Repeat the saddle print at label size, so colour is never the only cue.
+function drawNameplate(
+  g: CanvasRenderingContext2D,
+  pal: (typeof theme)[Color],
+  c: Color,
+  cy: number,
+) {
+  poly(g, pal.mark.map(([x, y]) => [-31 + 6 * x, cy - 6 * y]), cream);
+  g.font = "bold 18px sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillStyle = cream;
+  g.fillText(names[c] + "骆驼", 9, cy);
 }
 
 export function drawCamelThumb(
@@ -675,7 +669,7 @@ export function drawTicketThumb(
   g.fillRect(-u + 8, -v + 8, u * 2 - 16, v * 2 - 16);
 
   // Header
-  label(names[c] + "骆驼", 0, -58, 15, cream, true);
+  label(names[c] + "骆驼", 0, -58, 15, "#fff3d6", true);
   // Arch cutout with folded camel
   drawArchScene(g, pal, 80, 62, -45, 19, -7, 0.86);
   // Embossed ticket score seal
@@ -683,7 +677,7 @@ export function drawTicketThumb(
   // Footer strip (leaves clean breathing room for the curled bottom-right corner)
   g.fillStyle = pal.deep;
   g.fillRect(-43, 51, 86, 16);
-  label("二 +1 · 其余 −1", -1, 59, 9.5, cream, true);
+  label("二 +1 · 其余 −1", -1, 59, 9.5, "#fff3d6", true);
 
   // Curled bottom-right paper corner
   poly(
@@ -726,6 +720,7 @@ export function cards(
   hit: Hit,
   fibre?: CanvasImageSource,
   layer?: CardLayer,
+  bottomInset = 0,
 ) {
   const x = W / 2,
     y = H / 2;
@@ -811,24 +806,32 @@ export function cards(
       path(edge, "#a2764b");
       g.shadowColor = "transparent";
       g.translate(0, -2);
-      path(edge, paper);
+      path(edge, notchY !== undefined ? paper : cream);
       g.clip();
       rect(-u + 4, -v + 4, w - 8, h - 8, col);
-      rect(-u + 6, -v + 6, w - 12, h - 12, paper);
-      rect(-u + 7, -v + 7, w - 14, h - 14, col);
-      // Subtle gold hairline crease border
-      g.save();
-      g.strokeStyle = "#f7e2b544";
-      g.lineWidth = 0.9;
-      g.setLineDash([3, 3]);
-      g.strokeRect(-u + 9.5, -v + 9.5, w - 19, h - 19);
-      g.restore();
-      for (const s of [-1, 1])
-        for (const t of [-1, 1]) {
-          const p = s * (u - 11.5),
-            q = t * (v - 11.5);
-          star(g, p, q, 3.2, "#f7e2b5dd");
-        }
+      if (notchY !== undefined) {
+        rect(-u + 6, -v + 6, w - 12, h - 12, paper);
+        rect(-u + 7, -v + 7, w - 14, h - 14, col);
+        // Subtle gold hairline crease border
+        g.save();
+        g.strokeStyle = "#f7e2b544";
+        g.lineWidth = 0.9;
+        g.setLineDash([3, 3]);
+        g.strokeRect(-u + 9.5, -v + 9.5, w - 19, h - 19);
+        g.restore();
+        for (const s of [-1, 1])
+          for (const t of [-1, 1]) {
+            const p = s * (u - 11.5),
+              q = t * (v - 11.5);
+            star(g, p, q, 3.2, "#f7e2b5dd");
+          }
+      } else {
+        // Light on the upper fold, shade on the opposite edge.
+        path([[-u + 4, -v + 4], [u - 4, -v + 4], [u - 9, -v + 9],
+          [-u + 9, -v + 9], [-u + 4, v - 4]], "#fff7d82b");
+        path([[u - 4, -v + 4], [u - 4, v - 4], [-u + 4, v - 4],
+          [-u + 9, v - 9], [u - 9, v - 9]], "#32160433");
+      }
       draw();
       if (notchY !== undefined) {
         // Tear perforation line between ticket illustration and value stub
@@ -843,30 +846,38 @@ export function cards(
         g.restore();
       }
       if (fibre) {
-        g.globalAlpha = 0.19;
+        g.globalAlpha = notchY !== undefined ? 0.19 : 0.12;
         g.globalCompositeOperation = "multiply";
         g.drawImage(fibre, -u, -v, w, h);
         g.globalCompositeOperation = "source-over";
         g.globalAlpha = 1;
       }
-      // Curled paper corner
-      const curl = notchY !== undefined ? 10 : 12;
-      path(
-        [
-          [u - curl, v],
-          [u, v - curl],
-          [u, v],
-        ],
-        "#d6b582",
-      );
-      path(
-        [
-          [u - curl, v],
-          [u - curl * 0.24, v - curl * 0.92],
-          [u - curl * 0.16, v - curl * 0.24],
-        ],
-        "#fff1cd",
-      );
+      if (notchY !== undefined) {
+        // Curled paper corner
+        const curl = 10;
+        path(
+          [
+            [u - curl, v],
+            [u, v - curl],
+            [u, v],
+          ],
+          "#d6b582",
+        );
+        path(
+          [
+            [u - curl, v],
+            [u - curl * 0.24, v - curl * 0.92],
+            [u - curl * 0.16, v - curl * 0.24],
+          ],
+          "#fff1cd",
+        );
+      } else {
+        // A folded tip casts a small triangular shadow onto the printed face.
+        const fold = 15;
+        path([[u - fold - 3, v], [u - fold - 3, v - fold], [u, v - fold]], "#36170942");
+        path([[u - fold, v], [u, v - fold], [u, v]], "#c18b50");
+        path([[u - fold, v], [u - fold, v - fold], [u, v - fold]], paper);
+      }
       g.restore();
     };
     const image =
@@ -920,7 +931,7 @@ export function cards(
       pal.main,
       () => {
         // Title header flanked by tiny gilt diamonds
-        text(names[c] + "骆驼", 0, -58, 15, cream);
+        text(names[c] + "骆驼", 0, -58, 15, "#fff3d6");
         for (const s of [-1, 1]) {
           path(
             [
@@ -929,7 +940,7 @@ export function cards(
               [s * 36, -58],
               [s * 33, -55],
             ],
-            honey,
+            "#efb54d",
           );
         }
 
@@ -945,7 +956,7 @@ export function cards(
         rrect(-41, 53.5, 82, 14.5, 4);
         g.fill();
         g.restore();
-        text("第二 +1 · 其余 −1", 0, 60.8, 9.5, cream);
+        text("第二 +1 · 其余 −1", 0, 60.8, 9.5, "#fff3d6");
       },
       click,
       notchY,
@@ -1010,12 +1021,18 @@ export function cards(
           .filter((t) => t.color === c).length,
         p = placement(i, j),
         pose = (time: number) => {
-          const t = cardProgress(time);
+          const { lift, travel, settle } = cardPhases(time / cardDuration);
           return {
-            x: x + ((i - 2) * 135 + p.dx) * (1 - t),
-            y: y + p.dy * (1 - t) + 160 * t - 45 * Math.sin(t * Math.PI),
-            scale: 1 - 0.72 * t,
-            angle: p.angle * (1 - t) - 0.16 * Math.sin(t * Math.PI),
+            x: x + ((i - 2) * 135 + p.dx) * (1 - travel),
+            y:
+              y +
+              p.dy * (1 - travel) +
+              160 * travel -
+              32 * lift -
+              34 * Math.sin(travel * Math.PI) +
+              4 * settle,
+            scale: (1 + 0.06 * lift - 0.72 * travel) * (1 - 0.03 * settle),
+            angle: p.angle * (1 - travel) - 0.16 * Math.sin(travel * Math.PI),
           };
         };
       const frame = pose(r.time);
@@ -1028,7 +1045,7 @@ export function cards(
       g.restore();
       drawHintRibbon(
         g,
-        x + 92,
+        x + 146,
         y + 163,
         r.displayName(r.before.turn) + " 收下" + names[c] + "色票",
         {
@@ -1037,14 +1054,15 @@ export function cards(
           size: 14,
         },
       );
-    } else pill("返回", x - 54, y + 147, 108, () => (r.menu = "main"));
+    } else pill("返回", x - 54, Math.min(y + 147, H - 56 - bottomInset), 108, () => (r.menu = "main"));
     return;
   }
   if (r.menu === "side") {
     drawTitleBanner(g, x, y - 168, "选择观众牌", {
       emblem: "tile",
       badge: "第 " + r.space + " 格",
-      badgeColor: "#9c4123",
+      badgeColor: rust,
+      light: true,
       badgeSide: "left",
       fibre,
     });
@@ -1054,38 +1072,18 @@ export function cards(
 
     for (const step of [1, -1] as const) {
       const isSpring = step === 1;
-      const col = isSpring ? inks.green : inks.red;
-      const deep = isSpring ? "#184235" : "#782818";
-      const accent = isSpring ? "#49a078" : "#d96b43";
+      const col = isSpring ? pine : rust;
+      const deep = isSpring ? "#123e31" : "#702415";
       sheet(
         x - 122 * step,
         y - 12,
         196,
         234,
-        -step * 0.06,
+        -step * 0.035,
         col,
         () => {
-          // 压痕虚线内框
-          g.save();
-          g.strokeStyle = "#f7e2b544";
-          g.lineWidth = 1;
-          g.setLineDash([4, 4]);
-          g.strokeRect(-86, -104, 172, 208);
-          g.restore();
-
-          // 卡片标题 + 两侧小菱形
-          text(isSpring ? "折纸弹板" : "折纸沙坑", 0, -88, 19, "#fff4d9");
-          for (const s of [-1, 1]) {
-            path(
-              [
-                [s * 52, -88],
-                [s * 56, -92],
-                [s * 60, -88],
-                [s * 56, -84],
-              ],
-              honey,
-            );
-          }
+          text(isSpring ? "折纸弹板" : "折纸沙坑", 0, -90, 22, cream);
+          for (const s of [-1, 1]) star(g, s * 61, -90, 5, "#f9cd7e");
 
           // 阿拉伯尖拱镂空窗 + 纸艺微缩景
           g.save();
@@ -1249,57 +1247,27 @@ export function cards(
           g.stroke();
           g.restore();
 
-          // 中央立体火漆/纸徽章（+1 / -1 复古衬线浮雕数字）
-          g.save();
-          g.shadowColor = "#2a140866";
-          g.shadowBlur = 6;
-          g.shadowOffsetY = 3;
-          dot(0, -10, 32, deep);
-          g.restore();
-          dot(0, -11, 30, honey);
-          dot(0, -11, 26, "#fff5db");
-          g.save();
-          g.strokeStyle = accent;
-          g.lineWidth = 1.2;
-          g.setLineDash([2.5, 2.5]);
-          g.beginPath();
-          g.arc(0, -11, 22.5, 0, Math.PI * 2);
+          // Paper medallion and a diagram showing where the moving stack lands.
+          const badge = [
+            [-22, -41], [22, -41], [34, -29], [34, 7],
+            [22, 19], [-22, 19], [-34, 7], [-34, -29],
+          ];
+          path(badge.map(([a, b]) => [a, b + 3]), deep);
+          path(badge, cream);
+          g.strokeStyle = honey;
+          g.lineWidth = 2;
           g.stroke();
-          g.restore();
+          text(isSpring ? "+1" : "−1", 0, -10, 39, deep);
 
-          // 手工排版符号 + 大号衬线数字（带轻微浮雕投影与高光）
-          g.save();
-          g.textAlign = "center";
-          g.textBaseline = "middle";
-          g.font = "900 22px " + serif;
-          g.fillStyle = "#e6cfa3";
-          g.fillText(isSpring ? "+" : "−", -11, -10);
-          g.fillStyle = accent;
-          g.fillText(isSpring ? "+" : "−", -11, -12);
-          g.font = "900 38px " + serif;
-          g.fillStyle = "#e6cfa3";
-          g.fillText("1", 7, -7);
-          g.fillStyle = deep;
-          g.fillText("1", 6, -9);
-          g.fillStyle = col;
-          g.fillText("1", 6, -10.5);
-          g.restore();
-
-          // 底部规则说明区
-          text(
-            isSpring ? "沿行进方向多走一格" : "沿反方向退回一格",
-            0,
-            68,
-            14,
-            "#fff4d9",
-          );
-          // 叠放位置小标签
-          g.save();
-          g.fillStyle = deep;
-          rrect(-58, 81, 116, 22, 11);
-          g.fill();
-          g.restore();
-          text(isSpring ? "▲ 叠在最上方" : "▼ 放在最下方", 0, 92, 13, honey);
+          text(isSpring ? "沿原方向多走一格" : "沿反方向退回一格", 0, 66, 18, cream);
+          rect(-88, 81, 176, 26, cream);
+          for (const row of [-1, 0, 1]) {
+            const cy = 94 + row * 6;
+            const selected = row === -step;
+            rect(-56, cy - 2, 18, 4, selected ? col : "#ceb58a");
+            if (selected) path([[-64, cy - 3], [-59, cy], [-64, cy + 3]], col);
+          }
+          text(isSpring ? "叠在最上方" : "放在最下方", 14, 94, 16, deep);
         },
         () => r.act({ type: "tile", step, space: r.space }),
         undefined,
@@ -1310,22 +1278,49 @@ export function cards(
     // 底部金币提示丝带
     drawHintRibbon(g, x, y + 128, "触发时，牌主获得 1 金币", {
       icon: "coin",
-      size: 14,
+      size: 16,
+      textColor: cream,
       minWidth: 238,
     });
 
-    pill("重新选格", x - 70, y + 154, 140, () => (r.menu = "tile"));
+    pill("重新选格", x - 70, Math.min(y + 154, H - 56 - bottomInset), 140, () => (r.menu = "tile"));
     return;
   }
+  // A closed, anonymous envelope is also used during the private handoff.
+  function envelope(w: number, h: number, active: boolean) {
+    const u = w / 2 - 8, v = h / 2 - 8;
+    path([[-u, v], [0, -9], [u, v]], active ? "#2d100f33" : "#ae744532");
+    path([[-u, -v], [0, 14], [u, -v]], "#2d100f44");
+    path([[-u, -v], [0, 10], [u, -v]], active ? "#fff1cf24" : cream);
+    g.strokeStyle = active ? "#f7d497aa" : "#a16c3677";
+    g.lineWidth = 1.25;
+    g.beginPath();
+    g.moveTo(-u, -v);
+    g.lineTo(0, 10);
+    g.lineTo(u, -v);
+    g.stroke();
+  }
+
+  function seal(cx: number, cy: number, active: boolean) {
+    dot(cx, cy + 2, 21, active ? "#441e19" : "#946737");
+    dot(cx, cy, 21, active ? "#f6c879" : "#cc9b58");
+    dot(cx, cy, 18, active ? "#fff1cf" : "#e4ba77");
+    if (active) {
+      path([[cx - 11, cy], [cx - 8, cy - 3], [cx - 3, cy + 2],
+        [cx + 8, cy - 9], [cx + 11, cy - 6], [cx - 3, cy + 8]], ink);
+    } else {
+      star(g, cx, cy, 10, ink);
+    }
+  }
+
   if (r.sealing) {
     const t = cardProgress(r.time);
     const isWin = r.sealing === "winner";
-    drawHintRibbon(g, x, y + 120, isWin ? "冠军预测已加盖火漆密封" : "垫底预测已加盖火漆密封", {
+    drawHintRibbon(g, x, y + 132, isWin ? "冠军预测已密封" : "垫底预测已密封", {
       icon: "seal",
-      accent: isWin ? "#efb54dcc" : "#c099b7cc",
-      textColor: "#fff2d0",
-      size: 17,
-      minWidth: 256,
+      textColor: cream,
+      size: 18,
+      minWidth: 222,
     });
     sheet(
       x,
@@ -1333,214 +1328,106 @@ export function cards(
       180,
       112,
       0.12 - 0.22 * t,
-      isWin ? "#8e4d26" : "#5c3f55",
+      isWin ? rust : pine,
       () => {
-        // Folded envelope flap with crisp paper seam
-        path(
-          [
-            [-82, -48],
-            [0, 14],
-            [82, -48],
-          ],
-          isWin ? "#b56e3f" : "#7a5772",
-        );
-        g.strokeStyle = "#f7e2b588";
-        g.lineWidth = 1.2;
-        g.beginPath();
-        g.moveTo(-82, -48);
-        g.lineTo(0, 14);
-        g.lineTo(82, -48);
-        g.stroke();
-        // Wax seal
-        dot(0, 6, 24, "#591d14");
-        dot(0, 3, 21, "#b83f26");
-        dot(0, 3, 16.5, "#9c2f1b");
-        text(isWin ? "♛" : "◆", 0, 3, 18, honey);
+        envelope(180, 112, true);
+        seal(0, 8, true);
       },
       undefined,
       undefined,
       "seal-" + r.sealing,
       (time) => {
-        const progress = cardProgress(time);
+        const { lift, travel, settle } = cardPhases(time / cardDuration);
         return {
           x,
-          y: y + 55 - 95 * progress,
-          angle: 0.12 - 0.22 * progress,
-          scale: 1,
+          y: y + 55 - 16 * lift - 95 * travel + 4 * settle,
+          angle: 0.12 - 0.22 * travel,
+          scale: 1 + 0.05 * lift - 0.04 * settle,
         };
       },
     );
     return;
   }
+  const targetingWinner = r.menu === "winner";
+  const accent = targetingWinner ? rust : pine;
   drawTitleBanner(g, x, y - 188, "最终预测", {
     emblem: "seal",
-    accent: r.menu === "winner" ? "#914f27" : "#5e3f56",
+    light: true,
+    accent,
     badge: r.displayName(r.state.turn),
-    badgeColor: r.menu === "winner" ? "#9c4123" : "#644468",
+    badgeColor: accent,
     fibre,
   });
   for (const [i, side] of (["winner", "loser"] as const).entries()) {
     const count = r.state.bets.filter((b) => b.type === side).length;
     const a = x + (i - 0.5) * 253,
       active = r.menu === side;
-    const col = i ? "#5e3f56" : "#914f27";
-    const flapCol = i ? "#77526d" : "#b1683a";
-    for (const k of [2, 1]) {
+    const col = i ? pine : rust;
+    // A small stack behind the envelope hints at sealed bets. Only the count
+    // is public, never the animals on those cards.
+    for (let k = Math.min(count, 3); k > 0; k--) {
       sheet(
-        a + (i ? 1 : -1) * k * 4,
-        y - 103 + k * 3,
-        195,
-        94,
-        (i ? 1 : -1) * (k === 2 ? 0.13 : -0.09),
-        k === 2 ? "#a47645" : "#bd8b56",
+        a + (i ? 1 : -1) * k * 3,
+        y - 107 + k * 2,
+        193,
+        96,
+        (i ? 1 : -1) * k * 0.018,
+        "#be915e",
         () => {},
       );
     }
-    for (let j = Math.min(count, 5); j >= 0; j--) {
-      const p = placement(i + 2, j);
-      sheet(
-        a + p.dx,
-        y - 107 + p.dy * 0.55,
-        193,
-        96,
-        p.angle * 0.76,
-        col,
-        () => {
-          if (j) return;
-          // Folded envelope V-flap crease across top
-          path(
-            [
-              [-88, -40],
-              [0, 6],
-              [88, -40],
-            ],
-            flapCol,
-          );
-          g.strokeStyle = active ? "#ffdf96aa" : "#f7e2b544";
-          g.lineWidth = 1.1;
-          g.beginPath();
-          g.moveTo(-88, -40);
-          g.lineTo(0, 6);
-          g.lineTo(88, -40);
-          g.stroke();
-          // Wax seal emblem on left
-          dot(-58, 2, 22, "#4a1e15");
-          dot(-58, -1, 19.5, active ? "#c44525" : "#6f4033");
-          g.save();
-          g.strokeStyle = active ? "#ffe39d" : "#d6b58288";
-          g.lineWidth = 1.1;
-          g.beginPath();
-          g.arc(-58, -1, 15.2, 0, Math.PI * 2);
-          g.stroke();
-          g.restore();
-          text(active ? "✓" : i ? "◆" : "♛", -58, -1, 17, "#ffdf9e");
-          text(
-            (i ? "垫底" : "冠军") + "牌堆",
-            22,
-            -13,
-            18,
-            active ? "#ffe28a" : cream,
-          );
-          // Count pill
-          g.save();
-          g.fillStyle = "#2b160d66";
-          rrect(-22, 4, 88, 20, 10);
-          g.fill();
-          g.restore();
-          text("已密封 " + count + " 张", 22, 14, 12.5, active ? honey : paper);
-        },
-        j ? undefined : () => (r.menu = side),
-      );
-    }
+    sheet(
+      a,
+      y - 107,
+      193,
+      96,
+      0,
+      active ? col : paper,
+      () => {
+        envelope(193, 96, active);
+        seal(-58, 0, active);
+        text((i ? "垫底" : "冠军") + "牌堆", 21, -14, 21, active ? cream : col);
+        text("已密封 " + count + " 张", 21, 16, 15, active ? cream : ink);
+      },
+      () => (r.menu = side),
+    );
   }
   drawHintRibbon(
     g,
     x,
     y - 26,
-    "点选手牌，密封放入" + (r.menu === "winner" ? "冠军" : "垫底") + "牌堆",
-    {
-      icon: r.menu === "winner" ? "crown" : "hourglass",
-      iconColor: r.menu === "winner" ? honey : "#d4b2d8",
-      accent: r.menu === "winner" ? "#efb54d99" : "#b88ec099",
-      size: 14,
-    },
+    "点选手牌，密封放入" + (targetingWinner ? "冠军" : "垫底") + "牌堆",
+    { icon: "seal", textColor: cream, size: 16 },
   );
   const available = legal(r.state);
-  const targetingWinner = r.menu === "winner";
   colors.forEach((c, i) => {
     const a = x + (i - 2) * 120,
-      b = y + 61 + 5 * (i - 2) ** 2;
+      b = y + 69 + 2 * (i - 2) ** 2;
     const choice = available.find(
       (v) => v.type === r.menu && "color" in v && v.color === c,
     );
-    const pal = choice ? theme[c] : mutedTheme;
+    const pal = choice ? theme[c] : { ...mutedTheme, mark: theme[c].mark };
     sheet(
       a,
       b,
       105,
       142,
-      (i - 2) * 0.087,
-      pal.main,
+      (i - 2) * 0.034,
+      pal.deep,
       () => {
-        // Secret dossier header
-        text(names[c] + "骆驼", 0, -51, 14.5, choice ? cream : "#dcd2bf");
+        drawNameplate(g, pal, c, -50);
+        drawArchScene(g, pal, 84, 62, -37, 19, 3, 0.97,
+          targetingWinner ? "crown" : "hourglass");
 
-        // Arch cutout with multi-facet origami camel & winner/loser sky emblem
-        drawArchScene(
-          g,
-          pal,
-          80,
-          64,
-          -39,
-          19,
-          2,
-          0.88,
-          targetingWinner ? "crown" : "hourglass",
-        );
-
-        // Envelope V-flap decorative fold at bottom of card
-        path(
-          [
-            [-43, 30],
-            [0, 44],
-            [43, 30],
-            [43, 62],
-            [-43, 62],
-          ],
-          pal.deep,
-        );
-        g.strokeStyle = choice ? "#efb54d66" : "#d8ccb644";
-        g.lineWidth = 1;
-        g.beginPath();
-        g.moveTo(-43, 30);
-        g.lineTo(0, 44);
-        g.lineTo(43, 30);
-        g.stroke();
-
-        // Wax seal action pill
+        // Match the chosen envelope and leave spent cards clearly disabled.
+        rect(-46, 29, 92, 34, choice ? cream : "#d5cbb8");
         if (choice) {
-          g.save();
-          g.shadowColor = "#1f0e0688";
-          g.shadowBlur = 4;
-          g.shadowOffsetY = 2;
-          rrect(-33, 35, 66, 23, 11.5);
-          g.fillStyle = targetingWinner ? "#b83f26" : "#5e3d62";
-          g.fill();
-          g.restore();
-          g.save();
-          g.strokeStyle = honey;
-          g.lineWidth = 1.1;
-          rrect(-33, 35, 66, 23, 11.5);
-          g.stroke();
-          g.restore();
-          circle(g, -21, 46.5, 4.5, honey);
-          circle(g, -21, 46.5, 2.2, cream);
-          text("密 封", 6, 46.5, 13, cream);
+          rect(-33, 39, 23, 15, accent);
+          path([[-33, 39], [-21.5, 48], [-10, 39]], "#fff1cf66");
+          dot(-21.5, 48, 3, honey);
+          text("密封", 15, 46, 18, accent);
         } else {
-          rrect(-33, 36, 66, 21, 10.5);
-          g.fillStyle = "#3f3830";
-          g.fill();
-          text("已使用", 0, 46.5, 12.5, "#c5baa7");
+          text("已使用", 0, 46, 16, pal.deep);
         }
       },
       choice ? () => r.act(choice) : undefined,
@@ -1548,5 +1435,5 @@ export function cards(
       "final-" + r.menu + "-" + c + "-" + !!choice,
     );
   });
-  pill("返回", x - 50, y + 164, 100, () => (r.menu = "main"));
+  pill("返回", x - 50, Math.min(y + 164, H - 56 - bottomInset), 100, () => (r.menu = "main"));
 }
