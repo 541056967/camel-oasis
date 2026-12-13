@@ -244,7 +244,14 @@ export function drawCoinTray(
   } else {
     const labelWidth = Math.min(46, g.measureText(ownerText).width);
     const startX = 43 - (labelWidth + 13) / 2;
-    avatar(g, startX + 5, 13, race.profiles[seat]?.avatar ?? seat, 5.2);
+    avatar(
+      g,
+      startX + 5,
+      13,
+      race.profiles[seat]?.avatar ?? seat,
+      5.2,
+      race.profiles[seat]?.avatarUrl,
+    );
     g.textAlign = "left";
     g.fillText(ownerText, startX + 13, 13, 46);
   }

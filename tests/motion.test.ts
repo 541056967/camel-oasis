@@ -12,6 +12,7 @@ import { Race, order } from "../src/race";
 import { cardDuration, remoteCardDuration } from "../src/card-layer";
 import { play, type Game } from "../src/rules/index";
 import { soundBank } from "../src/audio";
+import { avatarUrl } from "../src/players";
 
 test("idleMotion stays bounded, fades to zero when weight is 0, and respects flag", () => {
   assert.deepEqual(idleMotion(3.2, 0, 0), { breath: 0, headNod: 0, tailWag: 0 });
@@ -193,4 +194,20 @@ test("remote observers get extended animation duration for other players' ticket
   assert.equal(race.moving, true);
   race.tick(1.0);
   assert.equal(race.moving, false);
+});
+
+test("avatarUrl only allows https WeChat qlogo domains and rejects arbitrary URLs", () => {
+  assert.equal(
+    avatarUrl("https://thirdwx.qlogo.cn/mmopen/vi_32/abc/132"),
+    "https://thirdwx.qlogo.cn/mmopen/vi_32/abc/132",
+  );
+  assert.equal(
+    avatarUrl("https://wx.qlogo.cn/mmhead/xyz/0"),
+    "https://wx.qlogo.cn/mmhead/xyz/0",
+  );
+  assert.equal(avatarUrl("http://thirdwx.qlogo.cn/mmopen/insecure"), undefined);
+  assert.equal(avatarUrl("https://evil.example.com/avatar.png"), undefined);
+  assert.equal(avatarUrl("javascript:alert(1)"), undefined);
+  assert.equal(avatarUrl(""), undefined);
+  assert.equal(avatarUrl(null), undefined);
 });

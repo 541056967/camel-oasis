@@ -356,7 +356,14 @@ export function raceUI(
       poly([[l+w-6,t], [l+w,t+6], [l+w-6,t+6]], "#fff1cf77");
     }
     function player(i: number, x: number, b: number, maxWidth = 112) {
-      avatar(g, x, b, r.profiles[i]?.avatar ?? i, 10);
+      avatar(
+        g,
+        x,
+        b,
+        r.profiles[i]?.avatar ?? i,
+        10,
+        r.profiles[i]?.avatarUrl,
+      );
       const name = r.displayName(i);
       g.font = "bold 17px sans-serif";
       g.textAlign = "left";
@@ -627,7 +634,14 @@ export function raceUI(
 
     // 接手玩家名牌（头像 + 醒目昵称）
     const targetName = r.displayName(s.turn);
-    avatar(g, -measureNameOffset(g, targetName), 28, r.profiles[s.turn]?.avatar ?? s.turn, 11);
+    avatar(
+      g,
+      -measureNameOffset(g, targetName),
+      28,
+      r.profiles[s.turn]?.avatar ?? s.turn,
+      11,
+      r.profiles[s.turn]?.avatarUrl,
+    );
     label("请将屏幕交给 " + targetName, 14, 28, 22, dark, true);
     g.restore();
 
@@ -740,7 +754,15 @@ export function raceUI(
       R,
       H - bottomInset,
       r.displayName(s.turn),
-      (ax, ay, rad) => avatar(g, ax, ay, r.profiles[s.turn]?.avatar ?? s.turn, rad),
+      (ax, ay, rad) =>
+        avatar(
+          g,
+          ax,
+          ay,
+          r.profiles[s.turn]?.avatar ?? s.turn,
+          rad,
+          r.profiles[s.turn]?.avatarUrl,
+        ),
       { seconds: r.secondsLeft, fibre },
     );
     return;

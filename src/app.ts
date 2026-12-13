@@ -2,7 +2,7 @@ import { tapFeedback } from "./tap-feedback";
 import {drawLobby, type LobbyPage} from "./lobby";
 import { CardLayer, showingCards } from "./card-layer";
 import { drawCornerButton, drawPaperButton } from "./prompts";
-import type { ProfileStore } from "./players";
+import type { Profile, ProfileStore } from "./players";
 import type { soundBank } from "./audio";
 import { online, Connect, RecoveryStore } from "./online";
 import { inside } from "./table";
@@ -349,6 +349,13 @@ export function game(
   frame(loop);
   return {
     resize,
+    redraw() {
+      previous = "";
+    },
+    syncProfile(profile: Profile) {
+      net.syncProfile(profile);
+      previous = "";
+    },
     invite(code: string) {
       if (lobby && !race) net.invite(code);
     },

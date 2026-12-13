@@ -3,7 +3,7 @@ import "./wechat-polyfill";
 import { originals } from "./paper";
 import { game } from "./app";
 import { invitation, Launch } from "./invite";
-import { nickname, type Profile } from "./players";
+import { avatarUrl, nickname, setAvatarLoader, type Profile } from "./players";
 type SocketTask = {
   onOpen(f: () => void): void;
   onMessage(f: (e: { data: string }) => void): void;
@@ -64,7 +64,7 @@ declare const wx: {
     fail?: () => void;
   }): void;
   getUserInfo?(o: {
-    success?: (res: { userInfo?: { nickName?: string } }) => void;
+    success?: (res: { userInfo?: { nickName?: string; avatarUrl?: string } }) => void;
     fail?: () => void;
   }): void;
   createUserInfoButton?(o: {
@@ -87,7 +87,12 @@ declare const wx: {
       borderRadius: number;
     };
   }): {
-    onTap(f: (res: { errMsg?: string; userInfo?: { nickName?: string } }) => void): void;
+    onTap(
+      f: (res: {
+        errMsg?: string;
+        userInfo?: { nickName?: string; avatarUrl?: string };
+      }) => void,
+    ): void;
     destroy(): void;
   };
   showModal(options: {
@@ -239,27 +244,31 @@ async function start() {
       },
       {read:()=>String(wx.getStorageSync("oasis-room")||""),write:value=>wx.setStorageSync("oasis-room",value)},
     );
-    // 进入游戏时主动获取一次微信昵称（已授权静默同步；未授权则放全屏透明按钮，首次点击直接唤起微信官方授权弹窗）
+    setAvatarLoader(() => wx.createImage(), () => app.redraw());
+    // 进入游戏时主动同步一次微信昵称与头像（已授权静默同步；未授权则放全屏透明按钮，首次点击唤起微信官方授权弹窗）
     try {
-      const saved = JSON.parse(
-        String(wx.getStorageSync("oasis-profile") || "") || "null",
-      ) as Profile | null;
+      const readSaved = () =>
+        (JSON.parse(
+          String(wx.getStorageSync("oasis-profile") || "") || "null",
+        ) as Profile | null) ?? undefined;
+      const saved = readSaved();
       const asked = wx.getStorageSync("oasis-wxname-asked") === "1";
-      const saveWxName = (raw?: string) => {
-        const wxName = nickname(raw);
-        if (wxName && wxName !== "微信用户") {
-          wx.setStorageSync(
-            "oasis-profile",
-            JSON.stringify({
-              nickname: wxName,
-              avatar: saved?.avatar ?? 0,
-            }),
-          );
-          return true;
-        }
-        return false;
+      const saveWxProfile = (info?: { nickName?: string; avatarUrl?: string }) => {
+        const current = readSaved();
+        const wxName = nickname(info?.nickName);
+        const wxAvatar = avatarUrl(info?.avatarUrl);
+        const validName = wxName && wxName !== "微信用户" ? wxName : "";
+        if (!validName && !wxAvatar) return false;
+        const next: Profile = {
+          nickname: validName || current?.nickname || "",
+          avatar: current?.avatar ?? 0,
+          avatarUrl: wxAvatar ?? current?.avatarUrl,
+        };
+        wx.setStorageSync("oasis-profile", JSON.stringify(next));
+        app.syncProfile(next);
+        return true;
       };
-      if (!saved?.nickname) {
+      if (!saved?.nickname || !saved?.avatarUrl) {
         const mountTransparent = () => {
           if (asked || !wx.createUserInfoButton) {
             console.log("[wx-auth] skip mount", { asked, hasApi: !!wx.createUserInfoButton });
@@ -290,7 +299,7 @@ async function start() {
           btn.onTap((res) => {
             console.log("[wx-auth] onTap", res);
             wx.setStorageSync("oasis-wxname-asked", "1");
-            saveWxName(res.userInfo?.nickName);
+            saveWxProfile(res.userInfo);
             btn.destroy();
           });
         };
@@ -302,7 +311,7 @@ async function start() {
                 wx.getUserInfo?.({
                   success: (info) => {
                     console.log("[wx-auth] getUserInfo", info.userInfo?.nickName);
-                    if (!saveWxName(info.userInfo?.nickName)) mountTransparent();
+                    if (!saveWxProfile(info.userInfo)) mountTransparent();
                   },
                   fail: mountTransparent,
                 });

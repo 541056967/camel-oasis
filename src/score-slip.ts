@@ -86,7 +86,14 @@ export function drawScoreSlip(
   g.fillRect(14, 68, 19, 1);
 
   const player = race.moving ? race.before.turn : s.turn;
-  avatar(g, 66, 17, race.profiles[player]?.avatar ?? player, 9);
+  avatar(
+    g,
+    66,
+    17,
+    race.profiles[player]?.avatar ?? player,
+    9,
+    race.profiles[player]?.avatarUrl,
+  );
   const turn = race.moving
     ? race.displayName(player) + " 行动中"
     : race.remote?.seat === player

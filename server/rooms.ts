@@ -10,6 +10,7 @@ import {
   legal,
 } from "../src/rules/index";
 import {
+  avatarUrl,
   nickname,
   publicEntry,
   type Profile,
@@ -69,6 +70,7 @@ export function serve(
             ready: s.ready,
             online: s.until > Date.now(),
             avatar: s.avatar,
+            avatarUrl: s.avatarUrl,
             nickname: s.nickname,
           })),
           history: r.history,
@@ -201,6 +203,7 @@ export function serve(
                       m.profile.avatar < 8
                         ? m.profile.avatar
                         : r.seats.length,
+                    avatarUrl: avatarUrl(m.profile?.avatarUrl),
                     ready: false,
                     until: 0,
                   };
@@ -252,6 +255,7 @@ export function serve(
                 throw Error("玩家资料无效");
               me.nickname = nickname(m.nickname);
               me.avatar = m.avatar;
+              me.avatarUrl = avatarUrl(m.avatarUrl);
             } else if (m.op === "ready" && !r.game) me.ready = !me.ready;
             else if (
               m.op === "start" &&

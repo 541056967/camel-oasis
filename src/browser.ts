@@ -1,5 +1,6 @@
 import { soundBank } from "./audio";
 import { originals } from "./paper";
+import { setAvatarLoader } from "./players";
 import { game } from "./app";
 const surface = () => document.createElement("canvas");
 const canvas = document.body.appendChild(surface());
@@ -42,6 +43,7 @@ async function start() {
       },
       {read:()=>localStorage.getItem("oasis-room") || "",write:value=>localStorage.setItem("oasis-room",value)},
     );
+    setAvatarLoader(() => new Image(), () => app.redraw());
     function resize() {
       canvas.style.width = innerWidth + "px";
       canvas.style.height = innerHeight + "px";

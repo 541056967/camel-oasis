@@ -175,6 +175,11 @@ export function online(
     get status() {
       return status;
     },
+    syncProfile(profile: Profile) {
+      if (room && !room.game && socket) {
+        changeProfile(profile);
+      }
+    },
     leave,
     invite(code: string) {
       if (room || socket) return;
@@ -237,12 +242,14 @@ export function online(
                 changeProfile({
                   nickname: nickname(name),
                   avatar: room.seats[room.seat].avatar ?? 0,
+                  avatarUrl: room.seats[room.seat].avatarUrl,
                 });
             });
           pill("换头像", x + 20, y + 52, 125, () =>
             changeProfile({
               nickname: mine.nickname || "",
               avatar: ((mine.avatar ?? 0) + 1) % 8,
+              avatarUrl: undefined,
             }),
           );
         }
@@ -262,6 +269,7 @@ export function online(
             y - 76 + Math.floor(i / 2) * 33,
             s.avatar ?? i,
             11,
+            s.avatarUrl,
           );
 
           label(

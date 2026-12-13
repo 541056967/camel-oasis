@@ -2,7 +2,7 @@ import type { Action, Game } from "./rules/index";
 import { camelNames } from "./theme";
 export { camelNames };
 
-export type Profile = { nickname: string; avatar: number };
+export type Profile = { nickname: string; avatar: number; avatarUrl?: string };
 export type ProfileStore = {
   read(): Profile | undefined;
   save(profile: Profile): void;
@@ -13,6 +13,27 @@ export type HistoryEntry = {
   seat: number;
   text: string;
 };
+export function avatarUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 512) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:") return undefined;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === "thirdwx.qlogo.cn" ||
+      host === "wx.qlogo.cn" ||
+      host === "qlogo.cn" ||
+      host.endsWith(".qlogo.cn")
+    ) {
+      return parsed.href;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
 export function nickname(value: unknown) {
   return typeof value === "string"
     ? Array.from(
@@ -68,13 +89,67 @@ const palette = [
   "#a44a62",
   "#526896",
 ];
+const avatarCache = new Map<string, HTMLImageElement | "loading" | "error">();
+let createAvatarImage: (() => HTMLImageElement) | undefined;
+let onAvatarReady: (() => void) | undefined;
+
+export function setAvatarLoader(
+  create: () => HTMLImageElement,
+  onLoad: () => void,
+) {
+  createAvatarImage = create;
+  onAvatarReady = onLoad;
+}
+
+function resolveAvatarImage(url?: string) {
+  const safe = avatarUrl(url);
+  if (!safe) return undefined;
+  const cached = avatarCache.get(safe);
+  if (cached && cached !== "loading" && cached !== "error") return cached;
+  if (cached === "loading" || cached === "error" || !createAvatarImage) {
+    return undefined;
+  }
+  avatarCache.set(safe, "loading");
+  try {
+    const img = createAvatarImage();
+    img.onload = () => {
+      avatarCache.set(safe, img);
+      onAvatarReady?.();
+    };
+    img.onerror = () => {
+      avatarCache.set(safe, "error");
+    };
+    img.src = safe;
+  } catch {
+    avatarCache.set(safe, "error");
+  }
+  return undefined;
+}
+
 export function avatar(
   g: CanvasRenderingContext2D,
   x: number,
   y: number,
   id: number,
   size = 13,
+  url?: string,
 ) {
+  const img = resolveAvatarImage(url);
+  if (img && img.width > 0 && img.height > 0) {
+    g.save();
+    g.beginPath();
+    g.arc(x, y, size, 0, Math.PI * 2);
+    g.closePath();
+    g.save();
+    g.clip();
+    g.drawImage(img, x - size, y - size, size * 2, size * 2);
+    g.restore();
+    g.strokeStyle = "#d79940";
+    g.lineWidth = Math.max(1, size * 0.14);
+    g.stroke();
+    g.restore();
+    return;
+  }
   g.save();
   g.translate(x, y);
   g.scale(size, size);

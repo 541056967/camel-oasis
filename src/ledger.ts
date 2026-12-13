@@ -167,6 +167,7 @@ export function drawLedger(
       y,
       r.profiles[seat]?.avatar ?? seat,
       Math.min(15, row * 0.35),
+      r.profiles[seat]?.avatarUrl,
     );
     label(r.displayName(seat), history ? 139 : 69, y, 15, ink);
     if (history) {
