@@ -36,7 +36,8 @@ export function online(
     epoch = 0;
   let status = "",
     digits = "",
-    visible = false;
+    visible = false,
+    joining = false;
   let saved: { code: string; token: string } | undefined;
   try {
     const v = JSON.parse(recovery?.read() || "null");
@@ -154,6 +155,7 @@ export function online(
     socket = room = race = undefined;
     digits = status = "";
     visible = false;
+    joining = false;
     refresh();
   }
   return {
@@ -163,6 +165,7 @@ export function online(
     restore() {
       if (saved && !socket) {
         visible = true;
+        joining = false;
         join({ op: "resume", ...saved });
       }
     },
@@ -176,12 +179,15 @@ export function online(
     invite(code: string) {
       if (room || socket) return;
       visible = true;
+      joining = true;
       digits = code;
       status = "已收到好友邀请，点击加入房间";
       refresh();
     },
     show() {
       visible = true;
+      joining = false;
+      status = "";
     },
     draw(
       g: CanvasRenderingContext2D,
@@ -191,7 +197,7 @@ export function online(
       hit: Hit,
       fibre?: CanvasImageSource,
     ) {
-      const { button: pill, slots } = roomPaper(
+      const { button: pill, slots, modeCard } = roomPaper(
         g,
         x,
         y,
@@ -199,6 +205,7 @@ export function online(
         hit,
         fibre,
         room?.code,
+        !room && joining ? "加入房间" : undefined,
       );
       const text = (s: string, b: number, size = 18) =>
         label(s, x, y + b, size, "#653c24", true);
@@ -278,7 +285,7 @@ export function online(
         );
         if (room.seat === 0)
           pill("开局", x + 95, y + 135, 125, () => send({ op: "start" }), true);
-      } else {
+      } else if (joining) {
         slots(digits);
         for (let i = 0; i < 10; i++)
           pill(
@@ -297,16 +304,11 @@ export function online(
           digits = digits.slice(0, -1);
           status = "";
         });
-        pill(
-          "创建房间",
-          x - 68,
-          y + 135,
-          136,
-          () => {
-            if (!socket) join({ op: "create" });
-          },
-          true,
-        );
+        pill("返回", x - 220, y + 135, 125, () => {
+          joining = false;
+          digits = "";
+          status = "";
+        });
         pill(
           "加入房间",
           x + 95,
@@ -318,13 +320,39 @@ export function online(
           },
           true,
         );
+      } else {
+        label("选择联机方式 · 3–8 人好友同玩", x, y - 118, 16, "#653c24", true);
+        modeCard(
+          x - 130,
+          y + 4,
+          230,
+          212,
+          "创建房间",
+          "生成六位房号邀请好友",
+          "#276251",
+          "create",
+          () => {
+            if (!socket) join({ op: "create" });
+          },
+        );
+        modeCard(
+          x + 130,
+          y + 4,
+          230,
+          212,
+          "加入房间",
+          "输入好友分享的六位房号",
+          "#a63f26",
+          "join",
+          () => {
+            joining = true;
+            status = "";
+          },
+        );
+        pill("返回大厅", x - 62, y + 135, 125, leave);
       }
-      text(
-        status || (!room && !digits ? "没有房间号？创建房间邀请好友" : ""),
-        room ? 113 : 86,
-        14,
-      );
-      pill("返回大厅", x - 220, y + 135, 125, leave);
+      text(status, room ? 113 : joining ? 86 : 118, 14);
+      if (room) pill("返回大厅", x - 220, y + 135, 125, leave);
     },
   };
 }

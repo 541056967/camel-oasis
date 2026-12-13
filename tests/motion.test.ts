@@ -9,6 +9,7 @@ import {
   stackDamping,
 } from "../src/motion";
 import { Race, order } from "../src/race";
+import { cardDuration, remoteCardDuration } from "../src/card-layer";
 import { play, type Game } from "../src/rules/index";
 import { soundBank } from "../src/audio";
 
@@ -161,4 +162,35 @@ test("soundBank auto-plays music on entry and retries on first interaction if bl
   assert.equal(stops, 1);
   bank.pauseMusic(false);
   assert.equal(plays, 3);
+});
+
+test("remote observers get extended animation duration for other players' ticket and final bet actions", () => {
+  const race = new Race(4);
+  race.remote = { seat: 1, submit: () => {} };
+
+  // Seat 0 (another player) takes a leg ticket -> extended duration
+  const nextTicket = play(race.state, 0, { type: "ticket", color: "red" });
+  race.receive({ type: "ticket", color: "red" }, nextTicket);
+  assert.equal(race.cardActionDuration, remoteCardDuration);
+  assert.ok(race.cardActionDuration >= 1.2);
+  race.tick(0.5);
+  assert.equal(race.moving, true);
+  race.tick(1.1);
+  assert.equal(race.moving, false);
+
+  // Seat 1 (local player themselves) seals a final bet -> snappy local duration
+  const nextOwnSeal = play(race.state, 1, { type: "winner", color: "blue" });
+  race.receive({ type: "winner", color: "blue" }, nextOwnSeal);
+  assert.equal(race.cardActionDuration, cardDuration);
+  race.tick(cardDuration + 0.05);
+  assert.equal(race.moving, false);
+
+  // Seat 2 (another player) seals a final bet -> extended duration
+  const nextOtherSeal = play(race.state, 2, { type: "loser", color: "green" });
+  race.receive({ type: "loser", color: "green" }, nextOtherSeal);
+  assert.equal(race.cardActionDuration, remoteCardDuration);
+  race.tick(0.6);
+  assert.equal(race.moving, true);
+  race.tick(1.0);
+  assert.equal(race.moving, false);
 });

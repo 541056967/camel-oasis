@@ -2,8 +2,9 @@ import * as T from "three";
 import type { Race } from "./race";
 
 export const cardDuration = 0.38;
-export function cardProgress(time: number) {
-  const u = Math.max(0, Math.min(1, time / cardDuration));
+export const remoteCardDuration = 1.45;
+export function cardProgress(time: number, duration = cardDuration) {
+  const u = Math.max(0, Math.min(1, time / duration));
   return 1 - (1 - u) ** 2;
 }
 export function showingCards(r?: Race) {

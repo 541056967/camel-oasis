@@ -1,6 +1,6 @@
 import { drawTrapLabels } from "./trap-labels";
 import { drawLedger } from "./ledger";
-import { CardLayer, cardDuration } from "./card-layer";
+import { CardLayer, cardDuration, remoteCardDuration } from "./card-layer";
 import {
   drawCornerButton,
   drawHintRibbon,
@@ -81,10 +81,17 @@ export class Race {
           : u - 0.075) / 0.85
     );
   }
+  get cardActionDuration() {
+    const otherOnline =
+      !!this.remote &&
+      (this.pickup || this.sealing) &&
+      this.before.turn !== this.remote.seat;
+    return otherOnline ? remoteCardDuration : cardDuration;
+  }
   get moving() {
     if (this.entrance) return true;
     return this.pickup || this.sealing || this.placing
-      ? this.time < cardDuration
+      ? this.time < this.cardActionDuration
       : this.time < this.duration;
   }
   get hudAnimating() {
@@ -176,7 +183,10 @@ export class Race {
           if (next !== contact) sound(next % 2 ? "step-a" : "step-b");
         }
       }
-      if ((this.pickup || this.sealing || this.placing) && this.time >= cardDuration) {
+      if (
+        (this.pickup || this.sealing || this.placing) &&
+        this.time >= this.cardActionDuration
+      ) {
         this.placing = undefined;
         this.sealing = undefined;
         this.pickup = undefined;

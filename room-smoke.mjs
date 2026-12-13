@@ -45,12 +45,14 @@ try {
     await click(p, 725, 450);
     await has(p, "创建房间");
     if (i) {
+      await click(p, 625, 274);
+      await has(p, "输入六位房间号");
       for (const d of code) {
         const k = (Number(d) + 9) % 10;
         await click(p, 300 + (k % 5) * 91.5, 244 + Math.floor(k / 5) * 56);
       }
       await click(p, 660, 444);
-    } else await click(p, 480, 444);
+    } else await click(p, 335, 274);
     await has(p, "你是玩家");
     code = await p.evaluate(() =>
       window.text.find((s) => s.startsWith("房间 ")).slice(3),
