@@ -2,7 +2,7 @@ import type { Action, Game } from "./rules/index";
 import { camelNames } from "./theme";
 export { camelNames };
 
-export type Profile = { nickname: string; avatar: number; avatarUrl?: string };
+export type Profile = { bot?: number; nickname: string; avatar: number; avatarUrl?: string };
 export type ProfileStore = {
   read(): Profile | undefined;
   save(profile: Profile): void;
@@ -157,6 +157,20 @@ export function avatar(
   g.save();
   g.translate(x, y);
   g.scale(size, size);
+  if (id >= 8) {
+    const i=id-8;
+    const hat=palette[i], skin=["#e9a76e","#f0bc89","#bf804d","#e9a569","#b87548","#df955f","#e6ae80"][i];
+    const shape=(fill:string,...points:number[][])=>{
+      g.fillStyle=fill;g.beginPath();points.forEach(([a,b],j)=>j?g.lineTo(a,b):g.moveTo(a,b));g.closePath();g.fill();
+    };
+    shape(hat,[-1,-.35],[-.65,-.9],[.38,-1],[1,-.52],[.83,.72],[0,1],[-.85,.7]);
+    shape(skin,[-.74,-.28],[.68,-.35],[.61,.52],[0,.8],[-.58,.52]);
+    shape("#fff2c7",[-1,-.23],[.52,-.86],[.96,-.52],[-.75,-.04]);
+    shape(hat,[-.72,.33],[0,.64],[.7,.23],[.82,.78],[-.18,1]);
+    g.fillStyle="#43261c";for(const x of [-.38,.2])g.fillRect(x,0,.17,.2);
+    g.fillStyle="#efb345";g.fillRect(.31,-.65,.27,.27);
+    g.restore();return;
+  }
   const points =
     id % 3 === 0
       ? [

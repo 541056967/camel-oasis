@@ -1,3 +1,5 @@
+import { companion } from "./ai";
+import { companionPanel } from "./ai/panel";
 import { Guide } from "./guide";
 import { tapFeedback } from "./tap-feedback";
 import {drawLobby, type LobbyPage} from "./lobby";
@@ -80,6 +82,12 @@ export function game(
   let guide: Guide | undefined;
   let learned = false;
   try { learned = tutorial?.read() === "1"; } catch {}
+  let configuring=false,level=1,fast=false;
+  const bots=new Set<number>();
+  function profiles(){
+    let id=0;
+    return Array.from({length:seats},(_,i)=>bots.has(i)?companion(id++):{avatar:i});
+  }
   let page:LobbyPage="home";
   let race: Race | undefined,
     seats = 4,
@@ -152,7 +160,7 @@ export function game(
     const wallet = race ? coinDisplaySeat(race) : undefined;
     const key = [
       guide?.page, guide?.choice, learned,
-      page,
+      page,configuring,level,fast,...bots,
       seats,
       race?.state.version,
       race?.menu,
@@ -236,6 +244,16 @@ export function game(
     } else if (race && !race.entrance && !race.moving && race.menu === "main") {
       hitPoly(drawCornerButton(g, TR - 284, 17, 84, 38, "规则", "book", { angle: 0.015, fibre }), () => { guide = new Guide(); });
     }
+    if(lobby && configuring && !net.active){
+      g.fillStyle="#2d190da6";g.fillRect(0,0,W,H);
+      companionPanel(g,(L+R)/2,H/2,profiles(),{level,fast},label,pill,m=>{
+        if(m.cmd==="add")for(let i=1;i<seats;i++)bots.add(i);
+        if(m.cmd==="target")bots.clear();
+        if(m.cmd==="level")level=m.value;
+        if(m.cmd==="fast")fast=m.value;
+      },()=>{configuring=false;},fibre,i=>{if(bots.has(i))bots.delete(i);else bots.add(i);});
+      map.needsUpdate=true;return;
+    }
     if (lobby || !race || (race.menu === "main" && !race.moving)) {
       const musicW = 96;
       const musicX = race ? TR - 190 : TR - musicW;
@@ -264,19 +282,25 @@ export function game(
     }
     if (lobby) {
       drawLobby(g,L,R,H,label,pill,hitPoly,fibre,page,
-        next=>{page=next;},seats,n=>{seats=n;},
+        next=>{page=next;},seats,n=>{
+          const solo=bots.size===seats-1;
+          seats=n;
+          for(const i of bots)if(i>=n)bots.delete(i);
+          if(solo)for(let i=1;i<n;i++)bots.add(i);
+        },
         ()=>{
           page="home";
           lobby=false;
           race=new Race(seats);
+          race.profiles=profiles();race.level=level;race.fast=fast;
           race.startEntrance();
-        },net.show,net.savedRoom,net.restore,B);
+        },net.show,net.savedRoom,net.restore,B,bots.size,()=>{configuring=true;});
       map.needsUpdate=true;
       return;
     }
     // 测试用调试按钮（自动跟拍 / 高清 / 性能）暂行隐藏，保留内部状态变量以便后续调试开启
     if (race) {
-      if (!race.moving && race.menu === "main" && (!race.remote || race.remote.seat === race.state.turn)) {
+      if (race.bot===undefined && !race.moving && race.menu === "main" && (!race.remote || race.remote.seat === race.state.turn)) {
         const p = board.pyramidPoint();
         actions.push([
           ((1 + p.x) * w) / 2 - h * 0.08,
@@ -329,6 +353,7 @@ export function game(
       audio.stopEntrance();
     previousEntrance = race?.entrance;
     d.tick(dt, audio.play);
+    if(!guide)race?.tickAI(dt);
     if (race?.moving) {
       race.tick(dt, audio.play);
     }
@@ -383,7 +408,7 @@ export function game(
       previous = "";
     },
     invite(code: string) {
-      if (lobby && !race) { guide = undefined; previous = ""; net.invite(code); }
+      if (lobby && !race) { guide = undefined; configuring=false; previous = ""; net.invite(code); }
     },
     pause(value: boolean) {
       if (value) {

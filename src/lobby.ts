@@ -23,6 +23,8 @@ export function drawLobby(
   saved: string | undefined,
   resume: () => void,
   bottomInset = 0,
+  bots=0,
+  setup=()=>{},
 ) {
   const x = (left + right) / 2,
     y = height / 2;
@@ -271,7 +273,7 @@ export function drawLobby(
       g.restore();
       return;
     }
-    label("选择同屏人数", 0, -78, 18, ink, true);
+    label(bots ? (seats-bots)+" 位真人 · "+bots+" 位旅伴" : "选择总人数", 0, -78, 16, ink, true);
     for (const side of [-1, 1]) {
       g.fillStyle = gold;
       g.fillRect(side * 108 - 33, -79, 66, 1);
@@ -373,8 +375,9 @@ export function drawLobby(
       );
     }
 
-    action(-101, 87, 144, "返回大厅", false, () => navigate("home"));
-    action(84, 87, 176, "开始比赛", true, start);
+    action(-188, 87, 136, "返回大厅", false, () => navigate("home"));
+    action(-44,87,134,"AI 旅伴",false,setup);
+    action(113, 87, 162, "开始比赛", true, start);
     g.restore();
     return;
   }
@@ -407,7 +410,7 @@ export function drawLobby(
   const options = [
     {
       name: "本地模式",
-      hint: "3–8 人同屏",
+      hint: "单人 / 多人同屏",
       color: "#236251",
       open: () => navigate("local"),
     },

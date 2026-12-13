@@ -1,3 +1,4 @@
+import { decide, companions } from "./ai";
 import { drawTrapLabels } from "./trap-labels";
 import { drawLedger } from "./ledger";
 import { CardLayer, cardDuration, remoteCardDuration } from "./card-layer";
@@ -32,6 +33,18 @@ export class Race {
   history: HistoryEntry[] = [];
   historyReturn = "players";
   deadline?: number;
+  level=1;
+  fast=false;
+  thinking=0;
+  get bot(){return this.profiles[this.state.turn]?.bot;}
+  tickAI(dt:number){
+    if(this.remote || this.bot===undefined || this.moving || this.state.finished || this.menu!=="main")return;
+    this.thinking+=dt;
+    if(this.thinking<(this.fast?.28:1.35))return;
+    this.thinking=0;
+    const action=decide(this.state,this.bot,this.level);
+    this.receive(action,play(this.state,this.state.turn,action));
+  }
   displayName(i: number) { return this.profiles[i]?.nickname || "玩家 " + (i+1); }
   get secondsLeft() { return this.deadline === undefined ? undefined : Math.max(0, Math.ceil((this.deadline-Date.now())/1000)); }
   state: Game;
@@ -44,7 +57,8 @@ export class Race {
   startEntrance() { this.entrance = new Entrance(this.state.track); }
   rematch() {
     if (!this.state.finished || this.moving) return;
-    Object.assign(this, new Race(this.state.players.length));
+    const {profiles,level,fast}=this;
+    Object.assign(this, new Race(this.state.players.length),{profiles,level,fast});
     this.startEntrance();
   }
   placing?: Game["tiles"][number];
@@ -82,9 +96,8 @@ export class Race {
   }
   get cardActionDuration() {
     const otherOnline =
-      !!this.remote &&
       (this.pickup || this.sealing) &&
-      this.before.turn !== this.remote.seat;
+      (this.profiles[this.before.turn]?.bot!==undefined || (!!this.remote && this.before.turn !== this.remote.seat));
     return otherOnline ? remoteCardDuration : cardDuration;
   }
   get moving() {
@@ -100,7 +113,7 @@ export class Race {
     );
   }
   act(action: Action) {
-    if (this.moving || this.menu === "score") return;
+    if (this.bot!==undefined || this.moving || this.menu === "score") return;
     if (this.remote) {
       if (this.remote.seat === this.state.turn) this.remote.submit(action);
       return;
@@ -633,7 +646,9 @@ export function raceUI(
     }),
     go("players"),
   );
-  if (r.remote && r.remote.seat !== s.turn) {
+  if (r.bot!==undefined || (r.remote && r.remote.seat !== s.turn)) {
+    if(r.bot!==undefined && (s.version+s.leg)%3===0)
+      label(r.displayName(s.turn)+"： "+companions[r.bot][2], R-6-132,H-bottomInset-84,15,ink,true);
     drawWaitTurnSlip(
       g,
       R,
@@ -648,7 +663,7 @@ export function raceUI(
           rad,
           r.profiles[s.turn]?.avatarUrl,
         ),
-      { seconds: r.secondsLeft, fibre },
+      { seconds: r.secondsLeft, fibre, thinking:r.bot!==undefined },
     );
     return;
   }
@@ -657,6 +672,6 @@ export function raceUI(
     () => r.act({ type: "roll" }),
     go("ticket"),
     go("tile"),
-    go(r.remote ? "winner" : "handoff"),
+    go(r.remote || r.profiles.filter(p=>p.bot===undefined).length===1 ? "winner" : "handoff"),
   ], fibre);
 }

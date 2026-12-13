@@ -1,3 +1,5 @@
+import { companionPanel, type Settings } from "./ai/panel";
+import { drawPaperButton } from "./prompts";
 import { roomPaper } from "./room-paper";
 import type { Hit } from "./table";
 import type { ProfileStore } from "./players";
@@ -11,7 +13,7 @@ export type Connect = (
   message: (data: string) => void,
   close: (code?: number) => void,
 ) => Socket;
-type Snapshot = {
+type Snapshot = Settings & {
   code: string;
   seat: number;
   token: string;
@@ -30,6 +32,7 @@ export function online(
   profileStore?: ProfileStore,
   recovery?: RecoveryStore,
 ) {
+  let managing=false;
   let socket: Socket | undefined,
     room: Snapshot | undefined,
     race: Race | undefined,
@@ -148,6 +151,7 @@ export function online(
     );
   }
   function leave() {
+    managing=false;
     epoch++;
     if (room) remember();
     send({ op: "leave" });
@@ -202,6 +206,12 @@ export function online(
       hit: Hit,
       fibre?: CanvasImageSource,
     ) {
+      if(managing && room?.seat===0 && !room.game){
+        g.fillStyle="#2d190da6";g.fillRect(x-2000,y-2000,4000,4000);
+        companionPanel(g,x,y,room.seats,room,label,(title,a,b,w,fn,main)=>hit(drawPaperButton(g,title,a,b,w,main,fibre),fn),
+          command=>send({op:"companions",...command}),()=>{managing=false;status="";},fibre,undefined,status);
+        return;
+      }
       const { button: pill, slots, modeCard } = roomPaper(
         g,
         x,
@@ -216,7 +226,7 @@ export function online(
         label(s, x, y + b, size, "#653c24", true);
       if (room) {
         label(
-          "你是玩家 " + (room.seat + 1) + "   ·   3–8 人，全部准备后由房主开局",
+          "你是玩家 " + (room.seat + 1) +  (room.target ? "   ·   开局补至 "+room.target+" 人" : "   ·   3–8 人，全部准备后由房主开局"),
           x - 65,
           y - 121,
           15,
@@ -232,6 +242,7 @@ export function online(
             () => share(room!.code),
             true,
           );
+        if(room.seat===0)pill("AI 旅伴",x+153,y+52,114,()=>{managing=true;status="";},true);
         const mine = room.seats[room.seat];
         if (mine.avatar !== undefined) {
           const code = room.code;
@@ -276,7 +287,7 @@ export function online(
             (s.nickname || "玩家 " + (i + 1)) +
               (i === 0 ? "  房主" : "") +
               "   " +
-              (!s.online ? "离线" : s.ready ? "已准备" : "等待中"),
+              (s.bot!==undefined ? "AI · 已准备" : !s.online ? "离线" : s.ready ? "已准备" : "等待中"),
             x - 211 + (i % 2) * 252,
             y - 76 + Math.floor(i / 2) * 33,
             16,

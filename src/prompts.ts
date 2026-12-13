@@ -722,11 +722,12 @@ export function drawWaitTurnSlip(
   drawAvatar: (x: number, y: number, radius: number) => void,
   opts: {
     seconds?: number;
+    thinking?:boolean;
     fibre?: CanvasImageSource;
   } = {},
 ) {
   const { seconds, fibre } = opts;
-  const text = "等待" + name + "行动";
+  const text = opts.thinking ? name+" 正在思考…" : "等待" + name + "行动";
   const font = "bold 15.5px " + uiFont;
   const textW = Math.min(182, measure(g, text, 15.5, font));
   const timerText = seconds !== undefined ? seconds + "s" : "";

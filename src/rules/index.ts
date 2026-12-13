@@ -267,3 +267,24 @@ export function view(s: Game, seat: number) {
     ),
   };
 }
+
+// Lightweight rollouts use the same movement logic, without scoring or changing the live game.
+export function sampleRace(source: Game, random: Random) {
+  const s: Game = {
+    ...source, track: {}, dice: [...source.dice], rolled: [],
+    players: source.players.map(p => ({ ...p })),
+  };
+  for (const k of Object.keys(source.track)) s.track[+k] = [...source.track[+k]];
+  const landed = new Set<number>();
+  while (!s.finished && s.dice.length > 1) {
+    move(s, random);
+    landed.add(s.lastMove!.landing);
+  }
+  const leg = rank(s);
+  s.tiles = [];
+  for (let n = 0; !s.finished && n < 60; n++) {
+    if (s.dice.length <= 1) s.dice = dice();
+    move(s, random);
+  }
+  return { leg, final: rank(s), landed };
+}

@@ -19,6 +19,9 @@ export type Seat = Profile & {
   until: number;
 };
 export type Room = {
+  target?: number;
+  level?: number;
+  fast?: boolean;
   code: string;
   rev: number;
   seats: Seat[];

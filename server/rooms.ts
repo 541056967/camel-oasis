@@ -1,3 +1,4 @@
+import { companion, companions, decide } from "../src/ai";
 import { createServer } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { randomBytes, randomInt } from "node:crypto";
@@ -46,6 +47,21 @@ export function serve(
   >();
   const lease = 30000,
     retention = 24 * 3600000;
+  function addBot(r: Room) {
+    const id = companions.findIndex(
+      (_, i) => !r.seats.some((s) => s.bot === i),
+    );
+    if (id < 0 || r.seats.length >= 8) throw Error("座位已满");
+    r.seats.push({ ...companion(id), ready: true, until: 0, token: "" });
+  }
+  function turnDelay(r: Room) {
+    if (r.seats[r.game!.turn].bot === undefined) return timeout;
+    const move = r.game!.lastMove;
+    const animation = move
+      ? 2320 + 740 * (move.steps + Number(!!move.tile))
+      : 1450;
+    return animation + (r.fast ? 250 : 1200) + (r.game!.settlement ? 4200 : 0);
+  }
   function broadcast(r: Room) {
     for (const [ws, c] of clients) {
       if (
@@ -64,11 +80,15 @@ export function serve(
       ws.send(
         JSON.stringify({
           code: r.code,
+          target: r.target,
+          level: r.level,
+          fast: r.fast,
           seat,
           token: r.seats[seat].token,
           seats: r.seats.map((s) => ({
             ready: s.ready,
-            online: s.until > Date.now(),
+            online: s.bot !== undefined || s.until > Date.now(),
+            bot: s.bot,
             avatar: s.avatar,
             avatarUrl: s.avatarUrl,
             nickname: s.nickname,
@@ -92,7 +112,7 @@ export function serve(
     r.game = play(before, seat, action);
     r.history.push(publicEntry(before, r.game, action, auto));
     r.action = action;
-    r.deadline = r.game.finished ? undefined : Date.now() + timeout;
+    r.deadline = r.game.finished ? undefined : Date.now() + turnDelay(r);
   }
   let polling = false;
   const poll = setInterval(
@@ -128,7 +148,10 @@ export function serve(
               r.game &&
               r.seats.some((s) => s.until > Date.now())
             ) {
-              playTurn(r, r.game.turn, { type: "roll" }, true);
+              const bot = r.seats[r.game.turn].bot;
+              if (bot === undefined)
+                playTurn(r, r.game.turn, { type: "roll" }, true);
+              else playTurn(r, r.game.turn, decide(r.game, bot, r.level));
               r.rev++;
             }
             return r;
@@ -192,7 +215,11 @@ export function serve(
                   if (seat.until > Date.now()) throw Error("已在房间中");
                 } else {
                   if (r.game || r.seats.length >= 8)
-                    throw Error("房间已满或已开局");
+                    throw Error(
+                      !r.game && r.seats.some((s) => s.bot !== undefined)
+                        ? "房间已满，请房主先移除一位旅伴"
+                        : "房间已满或已开局",
+                    );
                   seat = {
                     identity,
                     token: randomBytes(24).toString("hex"),
@@ -214,7 +241,7 @@ export function serve(
                   r.deadline < Date.now() &&
                   !r.seats.some((s) => s.until > Date.now())
                 )
-                  r.deadline = Date.now() + timeout;
+                  r.deadline = Date.now() + turnDelay(r);
                 seat.connection = connection;
                 seat.until = Date.now() + lease;
                 r.expires = Date.now() + retention;
@@ -237,14 +264,37 @@ export function serve(
             if (i < 0) throw Error("座位已失效");
             const me = r.seats[i];
             if (m.op === "leave") {
-              if (!r.game) r.seats.splice(i, 1);
-              else {
+              if (!r.game) {
+                r.seats.splice(i, 1);
+                const host = r.seats.findIndex((s) => s.bot === undefined);
+                if (host < 0) return undefined;
+                if (host > 0) r.seats.unshift(...r.seats.splice(host, 1));
+              } else {
                 delete me.connection;
                 delete me.identity;
                 me.until = 0;
                 me.token = "";
                 me.ready = false;
               }
+            } else if (m.op === "companions" && !r.game && i === 0) {
+              if (m.cmd === "add") addBot(r);
+              else if (
+                m.cmd === "remove" &&
+                Number.isInteger(m.id) &&
+                r.seats.some((s) => s.bot === m.id)
+              )
+                r.seats = r.seats.filter((s) => s.bot !== m.id);
+              else if (
+                m.cmd === "target" &&
+                Number.isInteger(m.value) &&
+                (m.value === 0 || (m.value >= 3 && m.value <= 8))
+              )
+                r.target = m.value;
+              else if (m.cmd === "level" && [0, 1, 2].includes(m.value))
+                r.level = m.value;
+              else if (m.cmd === "fast" && typeof m.value === "boolean")
+                r.fast = m.value;
+              else throw Error("旅伴设置无效");
             } else if (m.op === "profile" && !r.game) {
               if (
                 typeof m.nickname !== "string" ||
@@ -261,9 +311,12 @@ export function serve(
               m.op === "start" &&
               !r.game &&
               i === 0 &&
-              r.seats.length >= 3 &&
-              r.seats.every((s) => s.ready && s.until > Date.now())
+              Math.max(r.target ?? 0, r.seats.length) >= 3 &&
+              r.seats.every(
+                (s) => s.ready && (s.bot !== undefined || s.until > Date.now()),
+              )
             ) {
+              while (r.seats.length < (r.target ?? 0)) addBot(r);
               r.game = createGame(r.seats.length);
               r.deadline = Date.now() + timeout;
             } else if (
