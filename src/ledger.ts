@@ -238,7 +238,7 @@ export function drawLedger(
     );
     tab(
       562,
-      "退出本局",
+      "退出对局",
       () => {
         r.menu = "quit";
       },

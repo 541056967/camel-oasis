@@ -389,7 +389,7 @@ export function drawLobby(
   g.textBaseline = "middle";
   g.lineJoin = "round";
   g.font = "900 61px 'Songti SC', serif";
-  for (const [i, ch] of Array.from("纸境绿洲").entries()) {
+  for (const [i, ch] of Array.from("纸境沙旅").entries()) {
     g.save();
     g.translate((i - 1.5) * 65, [0, -5, 0, -4][i]);
     g.rotate([-0.07, 0.04, -0.035, 0.075][i]);

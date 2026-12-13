@@ -32,7 +32,7 @@ export function online(
   profileStore?: ProfileStore,
   recovery?: RecoveryStore,
 ) {
-  let managing=false;
+  let managing = false;
   let socket: Socket | undefined,
     room: Snapshot | undefined,
     race: Race | undefined,
@@ -41,21 +41,75 @@ export function online(
     digits = "",
     visible = false,
     joining = false;
-  let saved: { code: string; token: string } | undefined;
+  type SeatKey = { code: string; token: string };
+  let saved: SeatKey | undefined,
+    pending: SeatKey[] = [];
+  let restoring = false,
+    connected = false;
+  const valid = (v: any): v is SeatKey =>
+    typeof v?.code === "string" &&
+    /^\d{6}$/.test(v.code) &&
+    typeof v.token === "string" &&
+    /^[a-f0-9]{48}$/.test(v.token);
   try {
-    const v = JSON.parse(recovery?.read() || "null");
-    if (v && /^\d{6}$/.test(v.code) && /^[a-f0-9]{48}$/.test(v.token))
-      saved = v;
-  } catch {
-    /* Unavailable local storage. */
-  }
-  function remember(value?: { code: string; token: string }) {
-    if (value?.code === saved?.code && value?.token === saved?.token) return;
-    saved = value;
+    const data = JSON.parse(recovery?.read() || "null");
+    if (Array.isArray(data?.pending)) pending = data.pending.filter(valid);
+    if (valid(data) && !pending.some((p) => p.token === data.token))
+      saved = { code: data.code, token: data.token };
+  } catch {}
+  function persist() {
     try {
-      recovery?.write(JSON.stringify(value ?? null));
+      recovery?.write(
+        JSON.stringify(
+          pending.length ? { ...saved, pending } : (saved ?? null),
+        ),
+      );
     } catch {}
   }
+  function remember(value?: SeatKey) {
+    if (value?.token === saved?.token && value?.code === saved?.code) return;
+    saved = value;
+    persist();
+  }
+  // Retry only a token-bound surrender. Never resume a seat to relinquish it.
+  let flushing = false;
+  function flush(delay = 0) {
+    if (flushing || !pending.length) return;
+    flushing = true;
+    setTimeout(() => {
+      const p = pending[0];
+      let task: Socket | undefined,
+        done = false;
+      const timer = setTimeout(() => finish(false), 10000);
+      function finish(ok: boolean) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        task?.close();
+        if (ok) {
+          pending.shift();
+          persist();
+        }
+        flushing = false;
+        flush(ok ? 0 : 5000);
+      }
+      try {
+        task = connect(
+          () => {
+            if (!done) task?.send(JSON.stringify({ op: "surrender", code: p.code, token: p.token }));
+          },
+          (data) => {
+            if (JSON.parse(data).left) finish(true);
+            else finish(false);
+          },
+          () => finish(false),
+        );
+      } catch {
+        finish(false);
+      }
+    }, delay);
+  }
+  flush();
   function send(data: object) {
     socket?.send(JSON.stringify(data));
   }
@@ -68,10 +122,18 @@ export function online(
     send({ op: "profile", ...profile });
   }
   function join(request: { op: string; code?: string; token?: string }) {
+    if (request.code && pending.some((p) => p.code === request.code)) {
+      status = "退出请求待同步，不能重新加入此局";
+      refresh(race);
+      return;
+    }
+    restoring = request.op === "resume";
+    connected = false;
     const id = ++epoch;
     status = "正在连接…";
     socket = connect(
       () => {
+        if (id !== epoch) return;
         let profile: Profile | undefined;
         try {
           profile = profileStore?.read();
@@ -84,6 +146,10 @@ export function online(
         if (id !== epoch) return;
         const m: Snapshot = JSON.parse(data);
         status = m.error || "";
+        if (!m.error) {
+          connected = true;
+          restoring = false;
+        }
         if (!m.error) {
           const opening = room && !room.game && request.op !== "resume";
           room = m;
@@ -120,10 +186,18 @@ export function online(
                 : undefined;
           }
         } else if (m.error === "座位已失效" || m.error === "房间不存在") {
-          if (request.op === "resume") remember();
+          restoring = false;
+          if (request.op === "resume" || room) remember();
           epoch++;
           socket?.close();
           socket = room = race = undefined;
+        } else if (restoring) {
+          socket?.close();
+          socket = undefined;
+          const retry = ++epoch;
+          setTimeout(() => {
+            if (epoch === retry && saved) join({ op: "resume", ...saved });
+          }, 2000);
         } else if (!room) {
           epoch++;
           socket?.close();
@@ -134,27 +208,42 @@ export function online(
       (code) => {
         if (id !== epoch) return;
         socket = undefined;
+        connected = false;
         if (code === 4001) {
           room = race = undefined;
-          status = "座位已在另一连接恢复";
+          remember();
+          restoring = false;
+          status = "座位已失效或已在其他设备恢复";
           refresh();
           return;
         }
-        status = room ? "正在重连…" : "服务未连接，请启动好友房服务";
-        if (room)
+        restoring = !!room || (request.op === "resume" && !!saved);
+        status = restoring ? "正在重连…" : "服务未连接，请启动好友房服务";
+        if (restoring)
           setTimeout(() => {
-            if (epoch === id && room)
-              join({ op: "resume", code: room.code, token: room.token });
+            if (epoch === id && saved) join({ op: "resume", ...saved });
           }, 1500);
         refresh(race);
       },
     );
   }
   function leave() {
-    managing=false;
+    managing = false;
     epoch++;
-    if (room) remember();
-    send({ op: "leave" });
+    if ((room || restoring) && saved) {
+      // Use the live channel immediately. The persisted token-bound request
+      // also covers a lost frame, a dropped connection or a process restart.
+      if (connected)
+        try {
+          send({ op: "leave" });
+        } catch {}
+      pending.push(saved);
+      saved = undefined;
+      persist();
+      flush();
+    }
+    restoring = false;
+    connected = false;
     socket?.close();
     socket = room = race = undefined;
     digits = status = "";
@@ -163,6 +252,18 @@ export function online(
     refresh();
   }
   return {
+    get reconnecting() {
+      return restoring || !!(race && !connected);
+    },
+    get pendingExit() {
+      return pending.length > 0;
+    },
+    abandon() {
+      if (saved) {
+        restoring = true;
+        leave();
+      }
+    },
     get savedRoom() {
       return saved?.code;
     },
@@ -206,13 +307,34 @@ export function online(
       hit: Hit,
       fibre?: CanvasImageSource,
     ) {
-      if(managing && room?.seat===0 && !room.game){
-        g.fillStyle="#2d190da6";g.fillRect(x-2000,y-2000,4000,4000);
-        companionPanel(g,x,y,room.seats,room,label,(title,a,b,w,fn,main)=>hit(drawPaperButton(g,title,a,b,w,main,fibre),fn),
-          command=>send({op:"companions",...command}),()=>{managing=false;status="";},fibre,undefined,status);
+      if (managing && room?.seat === 0 && !room.game) {
+        g.fillStyle = "#2d190da6";
+        g.fillRect(x - 2000, y - 2000, 4000, 4000);
+        companionPanel(
+          g,
+          x,
+          y,
+          room.seats,
+          room,
+          label,
+          (title, a, b, w, fn, main) =>
+            hit(drawPaperButton(g, title, a, b, w, main, fibre), fn),
+          (command) => send({ op: "companions", ...command }),
+          () => {
+            managing = false;
+            status = "";
+          },
+          fibre,
+          undefined,
+          status,
+        );
         return;
       }
-      const { button: pill, slots, modeCard } = roomPaper(
+      const {
+        button: pill,
+        slots,
+        modeCard,
+      } = roomPaper(
         g,
         x,
         y,
@@ -226,7 +348,11 @@ export function online(
         label(s, x, y + b, size, "#653c24", true);
       if (room) {
         label(
-          "你是玩家 " + (room.seat + 1) +  (room.target ? "   ·   开局补至 "+room.target+" 人" : "   ·   3–8 人，全部准备后由房主开局"),
+          "你是玩家 " +
+            (room.seat + 1) +
+            (room.target
+              ? "   ·   开局补至 " + room.target + " 人"
+              : "   ·   3–8 人，全部准备后由房主开局"),
           x - 65,
           y - 121,
           15,
@@ -236,18 +362,26 @@ export function online(
         if (share)
           pill(
             "邀请好友",
-            x + 148,
+            x + 132,
             y - 144,
-            110,
+            116,
             () => share(room!.code),
-            true,
+            false,
           );
-        if(room.seat===0)pill("AI 旅伴",x+153,y+52,114,()=>{managing=true;status="";},true);
+        const host = room.seat === 0;
+        const cell = (index: number, count: number) =>
+          x + (index - (count - 1) / 2) * 168 - 78;
+        const tools = 1 + Number(host) + Number(!!editName);
+        if (host)
+          pill("AI 旅伴", cell(tools - 1, tools), y + 49, 156, () => {
+            managing = true;
+            status = "";
+          });
         const mine = room.seats[room.seat];
         if (mine.avatar !== undefined) {
           const code = room.code;
           if (editName)
-            pill("改昵称", x - 145, y + 52, 125, async () => {
+            pill("改昵称", cell(0, tools), y + 49, 156, async () => {
               const name = await editName(mine.nickname || "");
               if (room?.code === code && name !== undefined)
                 changeProfile({
@@ -256,7 +390,7 @@ export function online(
                   avatarUrl: room.seats[room.seat].avatarUrl,
                 });
             });
-          pill("换头像", x + 20, y + 52, 125, () =>
+          pill("换头像", cell(Number(!!editName), tools), y + 49, 156, () =>
             changeProfile({
               nickname: mine.nickname || "",
               avatar: ((mine.avatar ?? 0) + 1) % 8,
@@ -283,27 +417,54 @@ export function online(
             s.avatarUrl,
           );
 
+          const left = x - 211 + (i % 2) * 252,
+            rowY = y - 76 + Math.floor(i / 2) * 33;
           label(
-            (s.nickname || "玩家 " + (i + 1)) +
-              (i === 0 ? "  房主" : "") +
-              "   " +
-              (s.bot!==undefined ? "AI · 已准备" : !s.online ? "离线" : s.ready ? "已准备" : "等待中"),
-            x - 211 + (i % 2) * 252,
-            y - 76 + Math.floor(i / 2) * 33,
-            16,
-            s.ready ? "#245c47" : "#623e29", false, 206,
+            s.nickname || "玩家 " + (i + 1),
+            left,
+            rowY,
+            15,
+            "#4e3221",
+            false,
+            101,
+          );
+          if (i === 0 || s.bot !== undefined)
+            label(
+              i === 0 ? "房主" : "AI",
+              left + 121,
+              rowY,
+              13,
+              "#984728",
+              true,
+            );
+          label(
+            !s.online ? "离线" : s.ready ? "已准备" : "等待中",
+            left + 174,
+            rowY,
+            14,
+            s.ready ? "#245c47" : "#78573c",
+            true,
           );
         });
         pill(
           room.seats[room.seat].ready ? "取消准备" : "准备",
-          x - 68,
-          y + 135,
-          136,
+          cell(1, host ? 3 : 2),
+          y + 128,
+          156,
           () => send({ op: "ready" }),
-          true,
+          !mine.ready,
         );
         if (room.seat === 0)
-          pill("开局", x + 95, y + 135, 125, () => send({ op: "start" }), true);
+          pill(
+            "开局",
+            cell(2, 3),
+            y + 128,
+            156,
+            () => send({ op: "start" }),
+            room.seats.every((s) => s.ready && s.online) &&
+              Math.max(room.target ?? 0, room.seats.length) >= 3,
+          );
+        pill("返回大厅", cell(0, host ? 3 : 2), y + 128, 156, leave);
       } else if (joining) {
         slots(digits);
         for (let i = 0; i < 10; i++)
@@ -370,8 +531,7 @@ export function online(
         );
         pill("返回大厅", x - 62, y + 135, 125, leave);
       }
-      text(status, room ? 113 : joining ? 86 : 118, 14);
-      if (room) pill("返回大厅", x - 220, y + 135, 125, leave);
+      text(status, room ? 110 : joining ? 86 : 118, 14);
     },
   };
 }

@@ -218,7 +218,7 @@ async function start() {
       }),
       (code) => {
         wx.shareAppMessage({
-          title: "纸境绿洲 · 来加入房间 " + code,
+          title: "纸境沙旅 · 来加入房间 " + code,
           query: "room=" + code,
         });
       },

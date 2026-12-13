@@ -66,7 +66,6 @@ test(
     await a.next((m) => m.target === 8 && m.fast);
     b.send({ op: "leave" });
     await a.next((m) => m.seats?.length === 1);
-    a.send({ op: "ready" });
     a.send({ op: "start" });
     const initial = await a.next((m) => m.game);
     assert.equal(initial.seats.length, 8);

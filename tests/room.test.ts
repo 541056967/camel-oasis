@@ -40,14 +40,20 @@ test(
       b = await client(),
       c = await client();
     a.send({ op: "create", profile:{nickname:"WonderLand",avatar:3} });
-    const { code } = await a.next((m) => m.code);
+    const { code, seats } = await a.next((m) => m.code);
+    assert.equal(seats[0].ready, true);
+    a.send({ op: "ready" });
+    assert.equal((await a.next(m=>m.seats)).seats[0].ready, false);
+    a.send({ op: "ready" });
+    assert.equal((await a.next(m=>m.seats)).seats[0].ready, true);
     b.send({ op: "join", code });
-    const { token } = await b.next((m) => m.token);
+    const { token, seats: joined } = await b.next((m) => m.token);
+    assert.deepEqual(joined.map((s: any) => s.ready), [true, false]);
     b.send({op:"profile",nickname:"纸船",avatar:6});
     await a.next(m=>m.seats?.[1]?.nickname==="纸船");
     c.send({ op: "join", code });
     await c.next((m) => m.token);
-    for (const p of [a, b, c]) p.send({ op: "ready" });
+    for (const p of [b, c]) p.send({ op: "ready" });
     await a.next(
       (m) => m.seats?.length === 3 && m.seats.every((s: any) => s.ready),
     );

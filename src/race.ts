@@ -607,15 +607,15 @@ export function raceUI(
     g.strokeRect(-hw + 8, -hh + 8, hw * 2 - 16, hh * 2 - 16);
     poly([[hw - fold, -hh], [hw, -hh + fold], [hw - fold - 4, -hh + fold + 4]], "#bc8448");
     poly([[hw - fold, -hh], [hw, -hh + fold], [hw - fold, -hh + fold]], "#efc982");
-    label("返回大厅后不会保留本局进度", 0, -14, 18, dark, true);
+    label(r.remote?"退出后无法重连，你的座位将由 AI 接管。":"返回大厅后不会保留本局进度", 0, -14, 17, dark, true);
     g.restore();
-    drawTitleBanner(g, mid, y - hh + 6, "结束本局？", {
+    drawTitleBanner(g, mid, y - hh + 6, r.remote?"退出对局？":"结束本局？", {
       accent: rust,
       light: true,
       fibre,
     });
     pill("取消", mid - 150, y + 36, 108, go("main"));
-    pill("结束并返回大厅", mid - 24, y + 36, 174, exit, true);
+    pill(r.remote?"确认退出":"结束并返回大厅", mid - 24, y + 36, 174, exit, true);
     return;
   }
   if (r.menu === "history" || r.menu === "players") {

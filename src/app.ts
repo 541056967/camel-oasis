@@ -88,6 +88,7 @@ export function game(
     let id=0;
     return Array.from({length:seats},(_,i)=>bots.has(i)?companion(id++):{avatar:i});
   }
+  let confirmingExit=false;
   let page:LobbyPage="home";
   let race: Race | undefined,
     seats = 4,
@@ -159,7 +160,7 @@ export function game(
   function draw() {
     const wallet = race ? coinDisplaySeat(race) : undefined;
     const key = [
-      guide?.page, guide?.choice, learned,
+      guide?.page, guide?.choice, learned, confirmingExit, net.reconnecting,net.pendingExit,net.status,
       page,configuring,level,fast,...bots,
       seats,
       race?.state.version,
@@ -227,6 +228,22 @@ export function game(
     const fibre = stock?.map.image as CanvasImageSource | undefined;
     const hitPoly = (points: number[][], fn: () => void) =>
       zones.push([points.map(([px, py]) => [px * scale, py * scale]), fn]);
+    if(confirmingExit && !net.savedRoom)confirmingExit=false;
+    if(confirmingExit || net.reconnecting){
+      const cx=(L+R)/2,cy=H/2;
+      g.fillStyle="#25150fc4";g.fillRect(0,0,W,H);
+      g.fillStyle="#815631";g.fillRect(cx-222,cy-94,448,201);
+      g.fillStyle="#fff0cc";g.fillRect(cx-224,cy-99,448,201);
+      if(fibre){g.globalAlpha=.15;g.drawImage(fibre,cx-224,cy-99,448,201);g.globalAlpha=1;}
+      g.strokeStyle="#bd8b55";g.strokeRect(cx-217,cy-92,434,187);
+      label(confirmingExit?"退出对局？":"正在重连房间 "+(net.savedRoom??""),cx,cy-56,20,"#813920",true);
+      label(confirmingExit?"退出后无法重连，已开局的座位由 AI 接管。":"暂时断线，你的座位仍然保留。",cx,cy-9,16,"#4d311e",true);
+      if(confirmingExit){
+        pill("取消",cx-148,cy+32,132,()=>{confirmingExit=false;});
+        pill("确认退出",cx+16,cy+32,132,()=>{confirmingExit=false;net.abandon();d.reset();},true);
+      }else pill("退出对局",cx-70,cy+32,140,()=>{confirmingExit=true;});
+      map.needsUpdate=true;return;
+    }
     if (guide && race && (race.menu !== "main" || race.moving)) guide = undefined;
     if (guide) {
       guide.draw(g,W,H,(L+R)/2,label,pill,(done)=>{
@@ -240,8 +257,16 @@ export function game(
       return;
     }
     if (lobby && !net.active && page === "home") {
-      pill(learned ? "规则手册" : "新手教学", L, net.savedRoom ? 76 : 17, 115, () => {guide = new Guide();}, !learned);
+      if(net.savedRoom)pill("退出对局",L,74,118,()=>{confirmingExit=true;});
+      if(net.pendingExit)label("正在同步退出请求",L,net.savedRoom?209:86,14,"#803820");
+      pill(learned ? "规则手册" : "新手教学", L, net.savedRoom ? 130 : 17, 115, () => {guide = new Guide();}, !learned);
     } else if (race && !race.entrance && !race.moving && race.menu === "main") {
+      const exitX=TR-404;
+      const fits=exitX>=L+294;
+      hitPoly(drawCornerButton(g,fits?exitX:TR-110,fits?17:68,110,38,"退出对局","close",{fibre,angle:-.01}),()=>{
+        if(race?.remote)confirmingExit=true;
+        else if(race)race.menu="quit";
+      });
       hitPoly(drawCornerButton(g, TR - 284, 17, 84, 38, "规则", "book", { angle: 0.015, fibre }), () => { guide = new Guide(); });
     }
     if(lobby && configuring && !net.active){
@@ -394,7 +419,7 @@ export function game(
     cards.update(race?.time ?? 0);
     feedback.update(now, w, h);
     renderer.render(hud, eye);
-    if (race?.menu === "score")
+    if (!confirmingExit && !net.reconnecting && race?.menu === "score")
       board.drawPodium(renderer, race.state.settlement!.order, w, h);
   }
   frame(loop);

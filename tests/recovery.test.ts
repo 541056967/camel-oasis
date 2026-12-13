@@ -61,7 +61,7 @@ test(
       const m = await peer.next((m) => m.token);
       tokens.push(m.token);
       code = m.code;
-      peer.send({ op: "ready" });
+      if (peer !== peers[0]) peer.send({ op: "ready" });
     }
     await peers[0].next(
       (m) => m.seats?.length === 3 && m.seats.every((s: any) => s.ready),

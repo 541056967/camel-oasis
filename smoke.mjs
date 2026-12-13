@@ -92,7 +92,7 @@ try {
               data: JSON.stringify({
                 code: "123456",
                 seat: 0,
-                seats: [{ ready: false, online: true }],
+                seats: [{ ready: true, online: true }],
                 token: "private",
               }),
             });

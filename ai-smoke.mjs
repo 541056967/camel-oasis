@@ -58,7 +58,7 @@ try {
   await click(400, 335, "补至 3 人");
   await shot("host");
   await click(480, 430, "开局补至");
-  await click(480, 442, "取消准备");
+  await wait("取消准备");
   await click(656, 441, "跳过入场");
   await click(860, 43, "掷骰");
   assert.deepEqual(errors, []);

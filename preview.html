@@ -1,7 +1,7 @@
-<!DOCTYPE html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>纸境绿洲</title>
+<!DOCTYPE html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>纸境沙旅</title>
 <style>
 body{margin:0;background:#38261e;color:#fff4db;font:15px system-ui}canvas{width:100%;height:100dvh;display:block}header,footer{position:fixed;left:5%;right:5%;display:flex;align-items:center;justify-content:space-between;gap:12px}header{top:5%}footer{bottom:5%}header>div{color:#562d21}b{font: bold clamp(22px,3vw,42px) serif;letter-spacing:.1em}small{display:block;letter-spacing:.24em;margin-top:6px;color:#85452b}nav,button,output{border:0;background:#36251de8;color:inherit;padding:12px 18px;border-radius:30px;font:inherit}nav{padding:4px}button{cursor:pointer;background:none}button.on,#go{background:#ffda86;color:#452c20;font-weight:bold}#go{padding:15px 25px} @media(max-width:600px){body{font-size:13px}button,output{padding:10px}footer{flex-direction:column}header{flex-direction:column}}
-</style><canvas></canvas><header><div><b>纸境绿洲</b><small>纸艺沙漠 · 绿洲赛道</small></div><nav><button class="on">全景 47°</button><button>近景 30°</button></nav></header><footer><output>蓝骆驼背着红骆驼，前方是绿骆驼</output><button id="go">演示叠跑　▶</button></footer>
+</style><canvas></canvas><header><div><b>纸境沙旅</b><small>纸艺沙漠 · 绿洲赛道</small></div><nav><button class="on">全景 47°</button><button>近景 30°</button></nav></header><footer><output>蓝骆驼背着红骆驼，前方是绿骆驼</output><button id="go">演示叠跑　▶</button></footer>
 <script>
 const c=document.querySelector('canvas'),g=c.getContext('2d'),buttons=document.querySelectorAll('nav button'),out=document.querySelector('output'),play=document.querySelector('#go')
 let v=0,m=0

@@ -62,6 +62,36 @@ export function serve(
       : 1450;
     return animation + (r.fast ? 250 : 1200) + (r.game!.settlement ? 4200 : 0);
   }
+  function removeSeat(r: Room, i: number) {
+    if (!r.game) {
+      r.seats.splice(i, 1);
+      const host = r.seats.findIndex((s) => s.bot === undefined);
+      if (host < 0) return undefined;
+      if (host > 0) r.seats.unshift(...r.seats.splice(host, 1));
+    } else {
+      // Replace only the controller. Coins, cards, tiles and turn belong to the seat.
+      if (!r.seats.some((s, j) => j !== i && s.bot === undefined && s.token))
+        return undefined;
+      if (!r.game.finished) {
+        const id = companions.findIndex(
+          (_, k) => !r.seats.some((s) => s.bot === k),
+        );
+        if (id < 0) throw Error("没有可用旅伴");
+        r.seats[i] = { ...companion(id), ready: true, until: 0, token: "" };
+        if (r.game.turn === i) r.deadline = Date.now() + turnDelay(r);
+      } else {
+        const seat = r.seats[i];
+        delete seat.connection;
+        delete seat.identity;
+        seat.until = 0;
+        seat.token = "";
+        seat.ready = false;
+      }
+    }
+    r.rev++;
+    r.expires = Date.now() + retention;
+    return r;
+  }
   function broadcast(r: Room) {
     for (const [ws, c] of clients) {
       if (
@@ -181,10 +211,34 @@ export function serve(
           const m = JSON.parse(String(buf));
           const client = clients.get(ws);
           if (!client) {
-            if (!["create", "join", "resume"].includes(m.op))
+            if (!["create", "join", "resume", "surrender"].includes(m.op))
               throw Error("无效请求");
             const identity = verify ? await verify(m.login) : undefined;
             if (verify && !identity) throw Error("微信登录失败");
+            if (m.op === "surrender") {
+              if (
+                typeof m.code !== "string" ||
+                !/^\d{6}$/.test(m.code) ||
+                typeof m.token !== "string" ||
+                !/^[a-f0-9]{48}$/.test(m.token)
+              )
+                throw Error("无效请求");
+              const updated = await store.edit(m.code, (r) => {
+                if (!r) return;
+                const index = r.seats.findIndex(
+                  (s) =>
+                    s.token === m.token &&
+                    s.identity === identity &&
+                    s.bot === undefined,
+                );
+                if (index < 0) return r;
+                return removeSeat(r, index);
+              });
+              ws.send(JSON.stringify({ left: true }));
+              if (updated) broadcast(updated);
+              ws.close();
+              return;
+            }
             const connection = randomBytes(16).toString("hex");
             let room: Room | undefined;
             do {
@@ -231,7 +285,7 @@ export function serve(
                         ? m.profile.avatar
                         : r.seats.length,
                     avatarUrl: avatarUrl(m.profile?.avatarUrl),
-                    ready: false,
+                    ready: m.op === "create",
                     until: 0,
                   };
                   r.seats.push(seat);
@@ -264,18 +318,7 @@ export function serve(
             if (i < 0) throw Error("座位已失效");
             const me = r.seats[i];
             if (m.op === "leave") {
-              if (!r.game) {
-                r.seats.splice(i, 1);
-                const host = r.seats.findIndex((s) => s.bot === undefined);
-                if (host < 0) return undefined;
-                if (host > 0) r.seats.unshift(...r.seats.splice(host, 1));
-              } else {
-                delete me.connection;
-                delete me.identity;
-                me.until = 0;
-                me.token = "";
-                me.ready = false;
-              }
+              return removeSeat(r, i);
             } else if (m.op === "companions" && !r.game && i === 0) {
               if (m.cmd === "add") addBot(r);
               else if (
@@ -336,6 +379,7 @@ export function serve(
           });
           if (m.op === "leave") {
             clients.delete(ws);
+            ws.send(JSON.stringify({ left: true }));
             ws.close();
           }
           if (r) broadcast(r);

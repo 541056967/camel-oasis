@@ -40,7 +40,7 @@ const buttonIcons: Record<string, CornerButtonIcon> = {
   规则: "book", 新手教学: "book", 规则手册: "book", 记录: "book", 操作记录: "book",
   上一页: "back", 返回: "back", 返回排名: "back", 返回大厅: "back", 较新: "back",
   下一页: "next", 下一赛段: "next", 开始比赛: "next", 更早: "next", 跳过入场: "next",
-  关闭: "close", 取消: "close", 退出本局: "close", 读完了: "check", 准备: "check",
+  关闭: "close", 取消: "close", 退出对局: "close", 读完了: "check", 准备: "check",
   掷骰叠放: "die", 疯狂骆驼: "reverse", 观众牌: "tile", 赛段预测: "card", 最终预测: "flag",
   "红骰 2 点": "die", "蓝骰 2 点": "die", "灰骰 · 白 2 点": "die",
   好友房: "players", 换头像: "players", 查看手牌: "card", 预测揭牌: "card",

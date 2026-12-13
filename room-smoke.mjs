@@ -28,6 +28,10 @@ try {
     p.on("pageerror", console.error);
     await p.addInitScript(() => {
       window.text = [];
+      const WS = window.WebSocket;
+      window.WebSocket = class extends WS {
+        constructor(...args) { super(...args); window.lastSocket=this; }
+      };
       const proto = CanvasRenderingContext2D.prototype,
         fill = proto.fillText,
         clear = proto.clearRect;
@@ -59,12 +63,12 @@ try {
     );
     if (!i) {
       p.once("dialog", dialog => dialog.accept("纸舟"));
-      await click(p, 386, 348);
+      await click(p, 292, 348);
       await has(p, "纸舟");
-      await click(p, 574, 348);
+      await click(p, 480, 348);
       await p.waitForFunction(() => JSON.parse(localStorage.getItem("oasis-profile")).avatar === 1);
     } else await has(p, "纸舟");
-    await click(p, 480, 444);
+    if (i) await click(p, 575, 436);
     await has(p, "取消准备");
   }
   const [a, c, d] = pages;
@@ -87,6 +91,22 @@ try {
   await has(d,"操作记录");
   await has(d,"纸舟");
   await has(d,"掷骰 ·");
+  await click(a, 544, 39);
+  await has(a, "确认退出");
+  await click(a, 388, 330);
+  await has(a, "退出对局");
+  await c.evaluate(() => window.lastSocket.close());
+  await has(c,"正在重连房间");
+  await c.screenshot({path:"/tmp/room-reconnecting.png"});
+  await click(c,480,330);
+  await has(c,"确认退出");
+  await click(c,566,330);
+  await has(c,"好友房");
+  await c.waitForFunction(()=>!JSON.parse(localStorage.getItem("oasis-room"))?.pending);
+  await has(a,"阿布");
+  await c.reload();
+  await has(c,"好友房");
+  if(await c.evaluate(()=>window.text.some(t=>String(t).startsWith("继续 "))))throw Error("退出后仍可恢复");
   console.log("Three clients verified profiles, turn prompts and public action history");
 } finally {
   await b.close();
