@@ -24,7 +24,10 @@ async function start() {
         player.volume = loop ? 0.16 : 1;
         player.preload = "auto";
         return {
-          play() { if (!loop) player.currentTime = 0; void player.play().catch(() => {}); },
+          play() {
+            if (!loop) player.currentTime = 0;
+            return player.play();
+          },
           stop() { player.pause(); },
         };
       }, {

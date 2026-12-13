@@ -1,7 +1,7 @@
 export const cues = ["tap", "shake", "die", "step-a", "step-b", "card", "camel-call", "camel-reply"] as const;
 export type Cue = (typeof cues)[number];
 
-export type Voice = { play(): void; stop(): void };
+export type Voice = { play(): boolean | Promise<unknown> | void; stop(): void };
 export function soundBank(
   create: (path: string, loop?: boolean) => Voice,
   preference: { read(): boolean; save(enabled: boolean): void },
@@ -16,20 +16,35 @@ export function soundBank(
   }
   let music: Voice | undefined;
   let enabled = true;
-  let started = false;
+  let playing = false;
   let paused = false;
   try { enabled = preference.read(); } catch { /* Storage is optional. */ }
   try { music = create("stock/oasis.m4a", true); } catch { /* Audio is optional. */ }
   function updateMusic() {
-    if (started && enabled && !paused) music?.play();
-    else music?.stop();
+    if (enabled && !paused) {
+      if (playing) return;
+      playing = true;
+      try {
+        const res = music?.play();
+        if (res && typeof (res as Promise<unknown>).catch === "function") {
+          (res as Promise<unknown>).catch(() => {
+            playing = false;
+          });
+        }
+      } catch {
+        playing = false;
+      }
+    } else {
+      playing = false;
+      music?.stop();
+    }
   }
+  // 进入游戏立即尝试播放背景音乐；若浏览器受自动播放策略拦截，首次交互时自动补播。
+  updateMusic();
   return {
     get musicEnabled() { return enabled; },
     interact() {
-      if (started) return;
-      started = true;
-      updateMusic();
+      if (!playing) updateMusic();
     },
     toggleMusic() {
       enabled = !enabled;

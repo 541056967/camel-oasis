@@ -679,3 +679,173 @@ export function drawCornerButton(
     return [cx + px * c - v * s, cy + px * s + v * c];
   });
 }
+
+/**
+ * 联机模式下右下角「等待其他玩家行动」纸艺回合签：
+ * 与行动卡、金币托盘同套手工米纸折角材质，左侧折纸沙漏，右侧头像、等待文案与剩余倒计时。
+ */
+export function drawWaitTurnSlip(
+  g: CanvasRenderingContext2D,
+  right: number,
+  bottom: number,
+  name: string,
+  drawAvatar: (x: number, y: number, radius: number) => void,
+  opts: {
+    seconds?: number;
+    fibre?: CanvasImageSource;
+  } = {},
+) {
+  const { seconds, fibre } = opts;
+  const text = "等待" + name + "行动";
+  const font = "bold 15.5px " + uiFont;
+  const textW = Math.min(182, measure(g, text, 15.5, font));
+  const timerText = seconds !== undefined ? seconds + "s" : "";
+  const timerW = timerText ? 44 : 0;
+  const totalW = Math.max(216, 42 + 24 + textW + timerW + 26);
+  const h = 48;
+  const w = totalW / 2;
+  const hh = h / 2;
+  const cx = right - w - 4;
+  const cy = bottom - 43;
+  const angle = 0.016;
+  const fold = 9;
+  const outline: [number, number][] = [
+    [-w, -hh + 2],
+    [w - fold, -hh],
+    [w, -hh + fold],
+    [w - 1, hh - 1],
+    [-w + 2, hh],
+  ];
+
+  g.save();
+  g.translate(cx, cy);
+  g.rotate(angle);
+
+  // 同款硬边纸影
+  g.translate(1.5, 2.5);
+  poly(g, outline, "#765539");
+  g.translate(-1.5, -2.5);
+
+  // 暖象牙手工卡纸底
+  poly(g, outline, "#f8e7bd");
+  if (fibre) {
+    g.save();
+    g.beginPath();
+    outline.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+    g.closePath();
+    g.clip();
+    g.globalAlpha = 0.14;
+    g.drawImage(fibre, -w, -hh, totalW, h);
+    g.restore();
+  }
+
+  // 左侧松绿/深棕折纸色带（区分等待态，柔和不抢主操作朱砂色）
+  const stubW = 36;
+  g.save();
+  g.beginPath();
+  outline.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+  g.closePath();
+  g.clip();
+  g.fillStyle = "#59483b";
+  g.fillRect(-w, -hh, stubW, h);
+  // 折纸斜角轻高光
+  poly(
+    g,
+    [
+      [-w, -hh],
+      [-w + stubW, -hh],
+      [-w + stubW, -hh + 15],
+    ],
+    "#fff2cb1e",
+  );
+  // 撕裂虚线压痕
+  g.fillStyle = "#bfa079";
+  for (let py = -hh + 5; py < hh - 4; py += 5)
+    g.fillRect(-w + stubW + 1, py, 1, 2.5);
+  g.restore();
+
+  // 内侧细压痕框与右上折角
+  g.strokeStyle = "#caa77788";
+  g.lineWidth = 1;
+  g.strokeRect(-w + stubW + 5, -hh + 4, totalW - stubW - 14, h - 8);
+  poly(
+    g,
+    [
+      [w - fold, -hh],
+      [w, -hh + fold],
+      [w - fold - 1, -hh + fold + 1],
+    ],
+    "#caa777",
+  );
+
+  // 左侧几何折纸沙漏徽标
+  const hx = -w + stubW / 2;
+  g.fillStyle = "#f2c678";
+  g.fillRect(hx - 7, -10.5, 14, 2);
+  g.fillRect(hx - 7, 8.5, 14, 2);
+  poly(
+    g,
+    [
+      [hx - 5.5, -8.5],
+      [hx + 5.5, -8.5],
+      [hx, -0.5],
+    ],
+    "#fff1cf",
+  );
+  poly(
+    g,
+    [
+      [hx - 3.5, -6.5],
+      [hx + 3.5, -6.5],
+      [hx, -1.5],
+    ],
+    "#d79940",
+  );
+  poly(
+    g,
+    [
+      [hx, 0.5],
+      [hx + 5.5, 8.5],
+      [hx - 5.5, 8.5],
+    ],
+    "#fff1cf",
+  );
+  poly(
+    g,
+    [
+      [hx, 4],
+      [hx + 4.2, 8.5],
+      [hx - 4.2, 8.5],
+    ],
+    "#efb54d",
+  );
+
+  // 玩家折纸头像
+  const avX = -w + stubW + 17;
+  drawAvatar(avX, 0, 8.5);
+
+  // 等待文案（保持「等待<昵称>行动」完整语义，带宽度保护）
+  g.font = font;
+  g.fillStyle = "#40271c";
+  g.textAlign = "left";
+  g.textBaseline = "middle";
+  g.fillText(text, avX + 14, 0.5, 182);
+
+  // 右侧倒计时纸签（紧迫 ≤ 10s 时切朱砂红）
+  if (timerText) {
+    const urgent = seconds !== undefined && seconds <= 10;
+    const tx = w - 34;
+    cutPaper(g, tx - 17, -11, 34, 22, 4);
+    g.fillStyle = urgent ? "#a13d26" : "#ead3a2";
+    g.fill();
+    g.strokeStyle = urgent ? "#f6c982" : "#b98d56";
+    g.lineWidth = 1;
+    g.stroke();
+    g.font = "bold 12.5px " + uiFont;
+    g.fillStyle = urgent ? "#fff1cf" : "#5e3d28";
+    g.textAlign = "center";
+    g.fillText(timerText, tx, 0.5);
+  }
+
+  g.restore();
+}

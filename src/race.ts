@@ -1,7 +1,12 @@
 import { drawTrapLabels } from "./trap-labels";
 import { drawLedger } from "./ledger";
 import { CardLayer, cardDuration } from "./card-layer";
-import { drawCornerButton, drawHintRibbon, drawTitleBanner } from "./prompts";
+import {
+  drawCornerButton,
+  drawHintRibbon,
+  drawTitleBanner,
+  drawWaitTurnSlip,
+} from "./prompts";
 import { drawScoreSlip } from "./score-slip";
 import { drawCoinTray } from "./coin-tray";
 import { drawActionCards } from "./action-cards";
@@ -720,12 +725,13 @@ export function raceUI(
     go("players"),
   );
   if (r.remote && r.remote.seat !== s.turn) {
-    label(
-      "等待" + r.displayName(s.turn) + "行动",
-      R - 230,
-      H - bottomInset - 40,
-      16,
-      ink,
+    drawWaitTurnSlip(
+      g,
+      R,
+      H - bottomInset,
+      r.displayName(s.turn),
+      (ax, ay, rad) => avatar(g, ax, ay, r.profiles[s.turn]?.avatar ?? s.turn, rad),
+      { seconds: r.secondsLeft, fibre },
     );
     return;
   }

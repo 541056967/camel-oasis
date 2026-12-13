@@ -10,6 +10,7 @@ import {
 } from "../src/motion";
 import { Race, order } from "../src/race";
 import { play, type Game } from "../src/rules/index";
+import { soundBank } from "../src/audio";
 
 test("idleMotion stays bounded, fades to zero when weight is 0, and respects flag", () => {
   assert.deepEqual(idleMotion(3.2, 0, 0), { breath: 0, headNod: 0, tailWag: 0 });
@@ -124,4 +125,40 @@ test("large stalled frame after background resume does not replay burst of audio
   // Simulate returning from background after 1.5s in a single dt
   race.tick(1.5, (cue) => cues.push(cue));
   assert.deepEqual(cues, []);
+});
+
+test("soundBank auto-plays music on entry and retries on first interaction if blocked", async () => {
+  let plays = 0;
+  let stops = 0;
+  let rejectOnce = true;
+  const bank = soundBank(
+    (path, loop) => ({
+      play() {
+        if (!loop) return;
+        plays++;
+        if (rejectOnce) {
+          rejectOnce = false;
+          return Promise.reject(new Error("autoplay blocked"));
+        }
+        return Promise.resolve();
+      },
+      stop() {
+        if (loop) stops++;
+      },
+    }),
+    { read: () => true, save: () => {} },
+  );
+  // Attempted immediately on launch
+  assert.equal(plays, 1);
+  // Let rejection settle so playing resets to false
+  await new Promise((r) => setTimeout(r, 0));
+  bank.interact();
+  assert.equal(plays, 2);
+  // Subsequent interaction does not restart already-playing music
+  bank.interact();
+  assert.equal(plays, 2);
+  bank.pauseMusic(true);
+  assert.equal(stops, 1);
+  bank.pauseMusic(false);
+  assert.equal(plays, 3);
 });
